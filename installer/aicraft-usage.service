@@ -1,0 +1,21 @@
+[Unit]
+Description=Import AICraft generation usage into the owner's statistics database
+
+[Service]
+Type=oneshot
+User=aicraft-usage
+Group=aicraft-usage
+SupplementaryGroups=minecraft-survival
+UMask=0077
+ExecStart=/usr/bin/python3 -I -B /opt/aicraft-usage/player_usage.py sync --hud-file /var/lib/aicraft-usage-public/remaining.json
+NoNewPrivileges=yes
+ProtectSystem=strict
+ReadWritePaths=/var/lib/aicraft-usage /var/lib/aicraft-usage-public
+ProtectHome=yes
+PrivateTmp=yes
+PrivateNetwork=yes
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_UNIX
+ProtectKernelTunables=yes
+ProtectControlGroups=yes

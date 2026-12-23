@@ -1,0 +1,6 @@
+[Unit]
+Description=Restore a clean, bounded world for AICraft test instance %i
+Before=aicraft-node@%i.service
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 -I -B /opt/aicraft-pool/prepare_node.py %i

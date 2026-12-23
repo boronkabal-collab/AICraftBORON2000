@@ -1,0 +1,52 @@
+[Unit]
+Description=AICraft private virtual player server %i
+Requires=aicraft-prepare@%i.service
+After=aicraft-prepare@%i.service
+
+[Service]
+User=aicraft-node-%i
+Group=aicraft-node-%i
+UMask=0077
+RootDirectory=/var/lib/aicraft-nodes/%i/root
+WorkingDirectory=/opt/minecraft-survival
+BindReadOnlyPaths=/usr /etc/java-21-openjdk /etc/ssl/certs/java /opt/aicraft-pool/runtime/libraries:/opt/minecraft-survival/libraries /opt/aicraft-pool/runtime/mods:/opt/minecraft-survival/mods
+ProtectSystem=strict
+ReadWritePaths=+/opt/minecraft-survival +/opt/aicraft-engineer/build/engineering-agent/jobs
+InaccessiblePaths=-/usr/local
+TemporaryFileSystem=/tmp:size=64M,mode=1777,nosuid,nodev
+PrivateDevices=yes
+PrivateNetwork=yes
+PrivateIPC=yes
+MountAPIVFS=yes
+ProtectProc=invisible
+ProtectHome=yes
+ProtectControlGroups=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectClock=yes
+ProtectHostname=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+SystemCallFilter=~@mount @reboot @swap @raw-io @module @privileged @debug
+SystemCallErrorNumber=EPERM
+LimitCORE=0
+LimitFSIZE=96M
+TasksMax=112
+CPUQuota=150%
+CPUWeight=25
+MemoryHigh=1120M
+MemoryMax=1280M
+MemorySwapMax=0
+OOMScoreAdjust=600
+TimeoutStopSec=15
+Restart=no
+Environment=HOME=/opt/minecraft-survival LANG=C.UTF-8
+ExecStart=/usr/lib/jvm/java-21-openjdk-amd64/bin/java -Daicraft.items.webSearch=false -Daicraft.test.main_server=true -Daicraft.test.plan=/opt/minecraft-survival/fixture-plan.json -Djava.awt.headless=true -Djava.net.preferIPv4Stack=true -Dio.netty.eventLoopThreads=2 -XX:ActiveProcessorCount=2 -XX:+UseSerialGC -XX:TieredStopAtLevel=1 -XX:MaxDirectMemorySize=96m -XX:ReservedCodeCacheSize=48m -XX:+ExitOnOutOfMemoryError -Xms192M -Xmx768M @libraries/net/neoforged/neoforge/21.1.241/unix_args.txt nogui
+
+[Install]
+WantedBy=multi-user.target

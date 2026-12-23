@@ -1,0 +1,20 @@
+{
+  "rivet_fire": {
+    "subtitle": "subtitles.aicraft.rivet_fire",
+    "sounds": [
+      "aicraft:rivet_fire"
+    ]
+  },
+  "rivet_hit": {
+    "subtitle": "subtitles.aicraft.rivet_hit",
+    "sounds": [
+      "aicraft:rivet_hit"
+    ]
+  },
+  "rivet_ready": {
+    "subtitle": "subtitles.aicraft.rivet_ready",
+    "sounds": [
+      "aicraft:rivet_ready"
+    ]
+  }
+}

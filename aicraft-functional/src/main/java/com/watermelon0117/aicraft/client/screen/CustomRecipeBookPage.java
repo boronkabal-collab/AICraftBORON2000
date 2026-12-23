@@ -1,0 +1,133 @@
+package com.watermelon0117.aicraft.client.screen;
+
+import com.google.common.collect.Lists;
+import com.watermelon0117.aicraft.menu.AICraftingTableMenu;
+import com.watermelon0117.aicraft.common.SpecialItemManager;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.StateSwitchingButton;
+import net.minecraft.client.gui.components.WidgetSprites;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.ItemStack;
+
+import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
+
+public class CustomRecipeBookPage {
+    protected static final ResourceLocation RECIPE_BOOK_LOCATION = ResourceLocation.withDefaultNamespace("textures/gui/recipe_book.png");
+    private static final WidgetSprites PAGE_FORWARD_SPRITES = new WidgetSprites(
+            ResourceLocation.withDefaultNamespace("recipe_book/page_forward"),
+            ResourceLocation.withDefaultNamespace("recipe_book/page_forward_highlighted"));
+    private static final WidgetSprites PAGE_BACKWARD_SPRITES = new WidgetSprites(
+            ResourceLocation.withDefaultNamespace("recipe_book/page_backward"),
+            ResourceLocation.withDefaultNamespace("recipe_book/page_backward_highlighted"));
+    public static final int ITEMS_PER_PAGE = 20;
+    private final List<CustomRecipeButton> buttons = Lists.newArrayListWithCapacity(20);
+    @Nullable
+    private CustomRecipeButton hoveredButton;
+    private Minecraft minecraft;
+    private StateSwitchingButton forwardButton;
+    private StateSwitchingButton backButton;
+    private int totalPages;
+    private int currentPage;
+    private AICraftingTableMenu menu;
+    @Nullable
+    private ItemStack lastClickedRecipe;
+
+    public CustomRecipeBookPage() {
+        for(int i = 0; i < 20; ++i) {
+            this.buttons.add(new CustomRecipeButton());
+        }
+        this.totalPages = (int)Math.ceil((double)(SpecialItemManager.get(Minecraft.getInstance().player.level()).list().size()) / 20.0D);
+    }
+
+    public void init(Minecraft p_100429_, int p_100430_, int p_100431_, AICraftingTableMenu menu) {
+        this.minecraft = p_100429_;
+        this.menu=menu;
+
+        for(int i = 0; i < this.buttons.size(); ++i) {
+            this.buttons.get(i).setPosition(p_100430_ + 11 + 25 * (i % 5), p_100431_ + 31 + 25 * (i / 5));
+        }
+
+        this.forwardButton = new StateSwitchingButton(p_100430_ + 93, p_100431_ + 137, 12, 17, false);
+        this.forwardButton.initTextureValues(PAGE_FORWARD_SPRITES);
+        this.backButton = new StateSwitchingButton(p_100430_ + 38, p_100431_ + 137, 12, 17, true);
+        this.backButton.initTextureValues(PAGE_BACKWARD_SPRITES);
+        this.updateButtonsForPage();
+    }
+
+    private void updateButtonsForPage() {
+        int i = 20 * this.currentPage;
+        List<ItemStack> allItems= SpecialItemManager.get(Minecraft.getInstance().player.level()).list();
+        this.totalPages = (int)Math.ceil((double)allItems.size() / 20.0D);
+        for(int j = 0; j < this.buttons.size(); ++j) {
+            CustomRecipeButton recipebutton = this.buttons.get(j);
+            if (i + j < allItems.size()) {
+                ItemStack itemStack = allItems.get(i + j);
+                recipebutton.init(itemStack, this.menu);
+                recipebutton.visible = true;
+            } else {
+                recipebutton.visible = false;
+            }
+        }
+
+        this.updateArrowButtons();
+    }
+
+    private void updateArrowButtons() {
+        this.forwardButton.visible = this.totalPages > 1 && this.currentPage < this.totalPages - 1;
+        this.backButton.visible = this.totalPages > 1 && this.currentPage > 0;
+    }
+
+    public void render(GuiGraphics p_100422_, int p_100423_, int p_100424_, int p_100425_, int p_100426_, float p_100427_) {
+        if (this.totalPages > 1) {
+            String s = this.currentPage + 1 + "/" + this.totalPages;
+            int i = this.minecraft.font.width(s);
+            p_100422_.drawString(this.minecraft.font, s, p_100423_ - i / 2 + 73, p_100424_ + 141, -1, false);
+        }
+
+        this.hoveredButton = null;
+
+        for(CustomRecipeButton recipebutton : this.buttons) {
+            recipebutton.render(p_100422_, p_100425_, p_100426_, p_100427_);
+            if (recipebutton.visible && recipebutton.isHoveredOrFocused()) {
+                this.hoveredButton = recipebutton;
+            }
+        }
+
+        this.backButton.render(p_100422_, p_100425_, p_100426_, p_100427_);
+        this.forwardButton.render(p_100422_, p_100425_, p_100426_, p_100427_);
+    }
+    public void renderTooltip(GuiGraphics p_100418_, int p_100419_, int p_100420_) {
+        if (this.minecraft.screen != null && this.hoveredButton != null) {
+            p_100418_.renderComponentTooltip(this.minecraft.font, this.hoveredButton.getTooltipText(this.minecraft.screen), p_100419_, p_100420_, this.hoveredButton.itemStack);
+        }
+
+    }
+
+    public boolean mouseClicked(double p_100410_, double p_100411_, int p_100412_, int p_100413_, int p_100414_, int p_100415_, int p_100416_) {
+        this.lastClickedRecipe = null;
+        if (this.forwardButton.mouseClicked(p_100410_, p_100411_, p_100412_)) {
+            ++this.currentPage;
+            this.updateButtonsForPage();
+            return true;
+        } else if (this.backButton.mouseClicked(p_100410_, p_100411_, p_100412_)) {
+            --this.currentPage;
+            this.updateButtonsForPage();
+            return true;
+        } else {
+            for(CustomRecipeButton recipebutton : this.buttons) {
+                if (recipebutton.mouseClicked(p_100410_, p_100411_, p_100412_)) {
+                    this.lastClickedRecipe = recipebutton.itemStack;
+                    return true;
+                }
+            }
+        }
+        return false;
+    }
+    @Nullable
+    public ItemStack getLastClickedRecipe() {
+        return this.lastClickedRecipe;
+    }
+}

@@ -1,0 +1,103 @@
+package com.watermelon0117.aicraft.items;
+
+import com.watermelon0117.aicraft.init.ParticleInit;
+import com.watermelon0117.aicraft.particle.DynFoodParticleOption;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResultHolder;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.function.Consumer;
+
+public class MainFoodItem extends MainItem {
+    protected static final RandomSource random = RandomSource.create();
+    public MainFoodItem(Properties p_41383_) {
+        super(p_41383_);
+    }
+
+    @Override
+    public @Nullable FoodProperties getFoodProperties(ItemStack stack, @Nullable LivingEntity entity) {
+        CompoundTag tag = getAICraftData(stack);
+        return (new FoodProperties.Builder())
+                .nutrition(tag.getByte("nutrition"))
+                .saturationModifier(0.5f)
+                .build();
+    }
+    @Override
+    public UseAnim getUseAnimation(ItemStack p_41358_) {
+        if (com.watermelon0117.aicraft.abilities.AbilityRuntime.isBow(p_41358_)) return UseAnim.BOW;
+        CompoundTag tag = getAICraftData(p_41358_);
+        if(tag.getBoolean("isFood"))
+            return UseAnim.EAT;
+        if(tag.getBoolean("isDrink"))
+            return UseAnim.DRINK;
+        return super.getUseAnimation(p_41358_);
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity player, ItemStack stack, int count) {
+        CompoundTag tag = getAICraftData(stack);
+        if(tag.getBoolean("isFood")) {
+            int fullDuration = stack.getUseDuration(player);
+            boolean nearFinish = count <= fullDuration - 7;    // last 7 ticks
+            boolean shouldParticle = nearFinish && (count % 4 == 0);
+
+            if (shouldParticle && player.level().isClientSide) {
+                spawnDynParticles(player, stack, 5);
+            }
+        }
+        super.onUseTick(level, player, stack, count);
+    }
+
+    @Override
+    public ItemStack finishUsingItem(ItemStack p_41409_, Level p_41410_, LivingEntity p_41411_) {
+        CompoundTag tag = getAICraftData(p_41409_);
+        if(tag.getBoolean("isFood"))
+            spawnDynParticles(p_41411_, p_41409_, 16);
+        com.watermelon0117.aicraft.abilities.AbilityRuntime.trigger(p_41409_, "consume", p_41411_, p_41411_, p_41411_.position());
+        return super.finishUsingItem(p_41409_, p_41410_, p_41411_);
+    }
+    public static void spawnDynParticles(LivingEntity ent, ItemStack stack, int count) {
+        for(int i = 0; i < count; ++i) {
+            Vec3 vec3 = new Vec3(((double)random.nextFloat() - 0.5D) * 0.1D, Math.random() * 0.1D + 0.1D, 0.0D);
+            vec3 = vec3.xRot(-ent.getXRot() * ((float)Math.PI / 180F));
+            vec3 = vec3.yRot(-ent.getYRot() * ((float)Math.PI / 180F));
+            double d0 = (double)(-random.nextFloat()) * 0.6D - 0.3D;
+            Vec3 vec31 = new Vec3(((double)random.nextFloat() - 0.5D) * 0.3D, d0, 0.6D);
+            vec31 = vec31.xRot(-ent.getXRot() * ((float)Math.PI / 180F));
+            vec31 = vec31.yRot(-ent.getYRot() * ((float)Math.PI / 180F));
+            vec31 = vec31.add(ent.getX(), ent.getEyeY(), ent.getZ());
+            if (ent.level() instanceof ServerLevel) //Forge: Fix MC-2518 spawnParticle is nooped on server, need to use server specific variant
+                ((ServerLevel)ent.level()).sendParticles(new DynFoodParticleOption(ParticleInit.DYN_FOOD.get(), stack), vec31.x, vec31.y, vec31.z, 1, vec3.x, vec3.y + 0.05D, vec3.z, 0.0D);
+            else
+                ent.level().addParticle(new DynFoodParticleOption(ParticleInit.DYN_FOOD.get(), stack), vec31.x, vec31.y, vec31.z, vec3.x, vec3.y + 0.05D, vec3.z);
+        }
+    }
+    @Override
+    public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
+        return super.use(level, player, hand);
+    }
+    @Override
+    public void initializeClient(Consumer<IClientItemExtensions> consumer) {
+        if (renderer == null) {
+            renderer = new com.watermelon0117.aicraft.client.renderer.MyBlockEntityWithoutLevelRenderer();
+        }
+        consumer.accept(new IClientItemExtensions() {
+            @Override
+            public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+                return renderer;
+            }
+        });
+    }
+}

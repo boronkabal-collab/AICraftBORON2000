@@ -1,0 +1,12 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "com.watermelon0117.aicraft.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "PersonalCraftingMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

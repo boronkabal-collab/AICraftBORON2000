@@ -1,0 +1,36 @@
+{
+  "workspace": "/opt/aicraft-engineer",
+  "world": "/opt/minecraft-survival/world",
+  "state_directory": "/opt/aicraft-engineer/build/engineering-agent",
+  "java_home": "/usr/lib/jvm/java-21-openjdk-amd64",
+  "backend": "openai_api",
+  "api_key_file": "/etc/aicraft/openai.key",
+  "model": "gpt-6.2-sol",
+  "safety_model": "gpt-6.2-sol",
+  "atlas_model": "gpt-image-2.5-flare",
+  "reasoning_effort": "medium",
+  "icon_reasoning_effort": "medium",
+  "safety_reasoning_effort": "medium",
+  "safety_timeout_seconds": 150,
+  "api_timeout_seconds": 240,
+  "max_output_tokens": 32768,
+  "max_attempts": 5,
+  "parallel_players": 2,
+  "parallel_per_player": 1,
+  "poll_seconds": 2,
+  "publication_acceptance_mode": "hybrid",
+  "owner_client_visual": true,
+  "enforce_item_suitability": true,
+  "bounded_testing": {
+    "outcome_wait_seconds": 30
+  },
+  "test_environment": {
+    "enabled": true,
+    "isolated_pool": true,
+    "mode": "server_virtual_player",
+    "passed_index": "/var/lib/aicraft-test/passed-index.json",
+    "token_file": "/opt/aicraft-engineer/build/test-environment-token.txt",
+    "url": "http://127.0.0.1:18086",
+    "timeout_seconds": 1800
+  }
+}

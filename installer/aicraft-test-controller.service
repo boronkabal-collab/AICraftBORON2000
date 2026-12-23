@@ -1,0 +1,25 @@
+[Unit]
+Description=AICraft release signing and isolated virtual tests
+Wants=aicraft-node@a.service aicraft-node@b.service
+After=aicraft-node@a.service aicraft-node@b.service
+
+[Service]
+User=root
+WorkingDirectory=/opt/aicraft-pool
+ExecStart=/usr/bin/python3 -I -B /opt/aicraft-pool/lib/pool_control.py
+Restart=on-failure
+RestartSec=5
+UMask=0027
+Environment=LANG=C.UTF-8
+LimitCORE=0
+PrivateTmp=yes
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+InaccessiblePaths=-/root
+# Keep the node tmpfs mounts visible during subsequent systemctl restarts.
+# runuser executes the reviewer without access to the release key.
+
+[Install]
+WantedBy=multi-user.target

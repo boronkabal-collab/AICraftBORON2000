@@ -1,0 +1,12 @@
+["Configs for AICraftingTable"]
+"OpenAI Key File" = "/opt/aicraft-engineer/build/subscription-image-token.txt"
+"OpenAI Text Model" = "gpt-6.2-sol"
+"OpenAI Image Model" = "aicraft-sprite"
+"OpenAI API Base" = "http://127.0.0.1:18085/v1"
+"OpenAI Image API Base" = "http://127.0.0.1:18085/v1"
+"OpenAI Image Key File" = "/opt/aicraft-engineer/build/subscription-image-token.txt"
+"Native Build URL" = ""
+"Native Worker Script" = ""
+"Native Python" = ""
+"Ability Ollama URL" = ""
+"Ability Ollama Model" = ""

@@ -1,0 +1,171 @@
+plugins {
+    id 'java-library'
+    id 'eclipse'
+    id 'idea'
+    id 'maven-publish'
+    id 'net.neoforged.gradle.userdev' version '7.1.38'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+base {
+    archivesName = mod_id
+}
+
+// Minecraft 1.21.1 and NeoForge require Java 21.
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+sourceSets.main.resources {
+    srcDir('src/generated/resources')
+    exclude('**/*.bbmodel')
+    exclude('src/generated/**/.cache')
+}
+
+repositories {
+    // NeoGradle supplies the Minecraft and NeoForge repositories.
+}
+
+runs {
+    configureEach {
+        systemProperty 'forge.logging.markers', 'REGISTRIES'
+        systemProperty 'forge.logging.console.level', 'debug'
+        workingDirectory project.layout.projectDirectory.dir('run').dir(name)
+        modSource project.sourceSets.main
+    }
+
+    client {
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('testNamespaces') ?: project.mod_id
+    }
+
+    server {
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('testNamespaces') ?: project.mod_id
+        argument '--nogui'
+    }
+
+    gameTestServer {
+        systemProperty 'neoforge.enabledGameTestNamespaces', project.findProperty('testNamespaces') ?: project.mod_id
+    }
+
+    data {
+        arguments.addAll '--mod', project.mod_id, '--all',
+                '--output', file('src/generated/resources/').getAbsolutePath(),
+                '--existing', file('src/main/resources/').getAbsolutePath()
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    implementation "net.neoforged:neoforge:${neo_version}"
+}
+
+tasks.withType(ProcessResources).configureEach {
+    def replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            mod_authors            : mod_authors,
+            mod_description        : mod_description
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand replaceProperties
+    }
+}
+
+publishing {
+    publications {
+        register('mavenJava', MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+        maven {
+            url = "file://${project.projectDir}/repo"
+        }
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+idea {
+    module {
+        downloadSources = true
+        downloadJavadoc = true
+    }
+}
+
+// External Java modules compile against exactly the same mapped API as the running mod.
+tasks.register('writeDynamicModuleClasspath') {
+    dependsOn tasks.named('classes')
+    doLast {
+        def entries = sourceSets.main.compileClasspath.files + sourceSets.main.output.classesDirs.files
+        file("build/dynamic-module-classpath.txt").text = entries.collect { it.absolutePath }.join(System.lineSeparator())
+    }
+}
+
+// Catch incomplete archive restores before publishing a resource-less mod.
+tasks.register('verifyCoreAssets') {
+    dependsOn tasks.named('jar')
+    doLast {
+        def archive = zipTree(tasks.named('jar').get().archiveFile.get().asFile)
+        ['ai_crafting_table', 'engineering_table', 'deconstructor', 'meta_item', 'meta_food_item', 'apple_juice'].each { name ->
+            if (archive.matching { include "assets/aicraft/models/item/${name}.json" }.isEmpty()) {
+                throw new GradleException("Missing packaged aicraft item model: ${name}")
+            }
+        }
+        if (archive.matching { include 'assets/aicraft/textures/**/*.png' }.isEmpty()) {
+            throw new GradleException('Missing packaged aicraft textures')
+        }
+        def prefix = 'com/watermelon0117/aicraft'
+        ['META-INF/LICENSE', 'META-INF/LICENSE-UPSTREAM', 'META-INF/LICENSE-AICraftBORON2000',
+         'data/aicraft/dynamic/DYNAMIC_MODULES.md',
+         "${prefix}/dynamic/DynamicMechanic.class",
+         "${prefix}/dynamic/VirtualInputBridge.class",
+         "${prefix}/dynamic/VirtualTestPlayer.class",
+         "${prefix}/dynamic/ReleaseSignatures.class",
+         "${prefix}/dynamic/client/DynamicClientMechanic.class",
+         "${prefix}/dynamic/client/RemoteClientModules.class",
+         "${prefix}/gpt/GenerationContext.class"].each { entry ->
+            if (archive.matching { include entry }.isEmpty()) {
+                throw new GradleException("Incomplete public JAR, missing ${entry}")
+            }
+        }
+        if (!archive.matching {
+            include "${prefix}/compiled/**", "${prefix}/solo/**", "**/GeneratedMechanicTests.class",
+                    "**/NativeGenerator.class", "**/Proxy*Generator.class", "**/*.jar",
+                    "**/*.log", "**/*.db", "**/*.sqlite*", "**/*.pem", "**/*.key", "**/*.sig",
+                    "**/.env*", "**/aicraft-common.toml", "**/server.properties", "**/whitelist.json",
+                    "**/ops.json", "**/usercache.json", "world/**", "logs/**", "config/**"
+        }.isEmpty()) {
+            throw new GradleException('Release contains private runtime data or unsupported components')
+        }
+    }
+}
+tasks.named('check') { dependsOn tasks.named('verifyCoreAssets') }
+
+// The same archive is installed by the owner and by players.
+tasks.named('jar', Jar) {
+    from(['LICENSE', 'LICENSE-UPSTREAM']) { into 'META-INF' }
+    from('../LICENSE') {
+        into 'META-INF'
+        rename { 'LICENSE-AICraftBORON2000' }
+    }
+    preserveFileTimestamps = false
+    reproducibleFileOrder = true
+}

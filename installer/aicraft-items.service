@@ -1,0 +1,33 @@
+[Unit]
+Description=AICraft local item generation
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=aicraft-engineer
+Group=minecraft-survival
+SupplementaryGroups=aicraft-engineer
+UMask=0027
+Environment=AICRAFT_METER_SPOOL=/var/lib/aicraft-meter
+ExecStart=/usr/bin/python3 -I -B /opt/aicraft-engineer/deploy/item_gateway.py
+CacheDirectory=aicraft-items
+CacheDirectoryMode=0700
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/var/lib/aicraft-meter
+InaccessiblePaths=/opt/minecraft-survival /var/lib/aicraft-pool /var/lib/aicraft-nodes
+LimitCORE=0
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

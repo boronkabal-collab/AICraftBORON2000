@@ -1,0 +1,197 @@
+Softboundless Modifications License 1.0
+
+Copyright (c) 2026 Peacefull02 (AKA softboundless)
+
+IMPORTANT NOTICE
+
+This repository is a derivative work based on the AICraftingTable project.
+
+Portions of this repository originate from the upstream AICraftingTable
+project and remain subject to the license terms under which they were
+originally distributed.
+
+The applicable upstream license and copyright notices are provided in
+the LICENSE-UPSTREAM file.
+
+This Softboundless Modifications License 1.0 applies only to original
+modifications, additions, adaptations, porting work, and other
+copyrightable contributions authored and owned by:
+
+Peacefull02 (AKA softboundless)
+
+These portions are referred to below as the "Softboundless Contributions".
+
+Nothing in this License limits, replaces, revokes, or modifies any rights
+granted under the applicable upstream license with respect to the original
+upstream code.
+
+
+1. PERMISSION
+
+Subject to the terms and conditions of this License, permission is granted,
+free of charge, to any person obtaining a copy of the Softboundless
+Contributions to:
+
+- use them;
+- copy them;
+- modify them;
+- merge them with other software;
+- publish them;
+- redistribute them;
+- sublicense them;
+- create forks, ports, and derivative works from them; and
+- include them in Minecraft modpacks,
+
+except as specifically restricted by Section 3 of this License.
+
+
+2. LICENSE AND ATTRIBUTION NOTICE
+
+Any copy or substantial portion of the Softboundless Contributions must
+retain:
+
+- this License;
+- the copyright notice for Peacefull02 (AKA softboundless); and
+- all applicable upstream copyright and license notices.
+
+When the Softboundless Contributions are distributed together with
+upstream code, the applicable upstream license notices must also remain
+available to recipients.
+
+The LICENSE-UPSTREAM file, or an equivalent complete reproduction of the
+applicable upstream license notices, must therefore accompany distributions
+that contain substantial portions of the upstream code.
+
+
+3. FREAKLAND MODPACK RESTRICTION
+
+Except as expressly permitted by Section 4, the Softboundless
+Contributions, or any modified, forked, ported, renamed, or derivative
+version containing a substantial portion of the Softboundless
+Contributions, may not be included, bundled, distributed, or otherwise
+made available as part of a Minecraft modpack whose title, display name,
+project name, slug, or primary branding contains any of the following
+terms, case-insensitively:
+
+- "Freakland"
+- "Freak Land"
+- "Freak-Land"
+
+This includes, without limitation, names such as:
+
+- Freakland
+- Freakland Create
+- Freakland Reborn
+- Freakland Remake
+- Freakland Ultimate
+- Unofficial Freakland
+- Freak Land Create
+- Freak-Land Create
+
+Differences in capitalization, additional words, punctuation, spacing, or
+other minor formatting changes do not avoid this restriction where one of
+the restricted terms above is still present.
+
+
+4. LICENSOR'S OWN AND AUTHORIZED MODPACKS
+
+The restriction in Section 3 does not apply to Minecraft modpacks that
+are published, maintained, owned, or officially authorized by the Licensor.
+
+For the purposes of this License, the "Licensor" is:
+
+Peacefull02 (AKA softboundless)
+
+This includes, without limitation:
+
+- the Modrinth account "peacefull02";
+- the CurseForge account "peacefull02";
+- the GitHub account "softboundless"; and
+- any other account, organization, project, or publishing identity that
+  the Licensor publicly identifies as being owned or controlled by the
+  Licensor.
+
+The Licensor may therefore include the Softboundless Contributions in the
+Licensor's own Minecraft modpacks regardless of whether those modpacks use
+"Freakland", "Freak Land", "Freak-Land", or another restricted term in
+their names.
+
+A third party may also use the Softboundless Contributions in a modpack
+otherwise restricted by Section 3 if prior written authorization has been
+granted by the Licensor.
+
+Written authorization may be provided through email, GitHub, CurseForge,
+or another written communication reasonably attributable to the Licensor.
+
+
+5. MODIFICATIONS, FORKS, AND PORTS
+
+The permissions granted by this License apply to modifications, forks,
+ports, and derivative works of the Softboundless Contributions.
+
+A person may not avoid Section 3 merely by:
+
+- renaming the mod;
+- renaming the JAR file;
+- changing the mod identifier;
+- changing package names;
+- changing project branding;
+- porting the Software to another Minecraft version or mod loader; or
+- making modifications to the Softboundless Contributions.
+
+This Section applies only where the resulting work continues to contain
+a substantial portion of the Softboundless Contributions.
+
+Nothing in this License prohibits a person from independently creating
+software with similar ideas, features, or functionality without copying
+copyrightable portions of the Softboundless Contributions.
+
+
+6. UPSTREAM RIGHTS
+
+The restrictions in this License apply only to the Softboundless
+Contributions.
+
+They do not restrict the rights granted by the upstream license to the
+original AICraftingTable code.
+
+A person remains free to obtain the original upstream project and exercise
+any rights granted by its original license, including creating an
+independent fork or port that does not contain copyrightable portions of
+the Softboundless Contributions.
+
+
+7. TERMINATION
+
+The permissions granted under this License automatically terminate for a
+person or entity that materially violates the terms of this License.
+
+Permissions are automatically restored when the violation is fully cured
+and the violating distribution or use has ceased, unless the Licensor has
+provided written notice stating otherwise where permitted by applicable law.
+
+The Licensor may separately waive or modify a restriction for a particular
+person, entity, project, or modpack through written authorization.
+
+
+8. TRADEMARKS AND PROJECT IDENTITY
+
+This License grants rights to copyrightable software contributions only.
+
+It does not grant permission to use the Licensor's usernames, names,
+logos, project names, artwork, branding, or other identifiers in a manner
+that falsely suggests endorsement, sponsorship, affiliation, or official
+status.
+
+
+9. DISCLAIMER OF WARRANTY
+
+THE SOFTBOUNDLESS CONTRIBUTIONS ARE PROVIDED "AS IS", WITHOUT WARRANTY OF
+ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT.
+
+IN NO EVENT SHALL THE LICENSOR OR COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM,
+DAMAGES, OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT, OR
+OTHERWISE, ARISING FROM, OUT OF, OR IN CONNECTION WITH THE SOFTBOUNDLESS
+CONTRIBUTIONS OR THE USE OR OTHER DEALINGS IN THE SOFTBOUNDLESS
+CONTRIBUTIONS.

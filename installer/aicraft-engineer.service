@@ -1,0 +1,33 @@
+[Unit]
+Description=AICraft engineering table API worker
+After=network-online.target aicraft-test-controller.service minecraft-survival.service
+Wants=network-online.target aicraft-test-controller.service
+
+[Service]
+Type=simple
+User=aicraft-engineer
+Group=minecraft-survival
+SupplementaryGroups=aicraft-engineer
+WorkingDirectory=/opt/aicraft-engineer
+Environment=AICRAFT_METER_SPOOL=/var/lib/aicraft-meter
+ExecStart=/usr/bin/python3 -I -B /opt/aicraft-engineer/deploy/engineering_agent.py run
+Restart=on-failure
+RestartSec=8
+UMask=0027
+ProtectSystem=strict
+ProtectHome=true
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
+CapabilityBoundingSet=
+ReadWritePaths=/opt/aicraft-engineer/build /opt/aicraft-engineer/deploy/dynamic /var/lib/aicraft-meter
+ReadWritePaths=/opt/minecraft-survival/world/aicraft/engineering
+ReadOnlyPaths=/opt/aicraft-engineer/deploy/dynamic/preview-reference /opt/aicraft-engineer/build/test-environment-token.txt
+ReadOnlyPaths=/opt/minecraft-survival/world/aicraft/engineering/inbox /opt/minecraft-survival/world/aicraft/engineering/active /opt/minecraft-survival/world/aicraft/engineering/modules /opt/minecraft-survival/world/aicraft/engineering/responses
+
+[Install]
+WantedBy=multi-user.target
