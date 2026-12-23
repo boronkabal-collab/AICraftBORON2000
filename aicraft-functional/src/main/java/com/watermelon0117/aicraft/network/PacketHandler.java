@@ -19,6 +19,7 @@ public final class PacketHandler {
 
         registrar.playToServer(SSelectIdeaPacket.TYPE, SSelectIdeaPacket.STREAM_CODEC, SSelectIdeaPacket::handle)
                 .playBidirectional(DynamicWirePacket.TYPE, DynamicWirePacket.STREAM_CODEC, DynamicWirePacket::handle)
+                .playBidirectional(ProviderAdmin.TYPE, ProviderAdmin.STREAM_CODEC, ProviderAdmin::handle)
                 .playToServer(SEngineeringRequestPacket.TYPE, SEngineeringRequestPacket.STREAM_CODEC, SEngineeringRequestPacket::handle)
                 .playToServer(SGenIdeaPacket.TYPE, SGenIdeaPacket.STREAM_CODEC, SGenIdeaPacket::handle)
                 .playToClient(CGenIdeaPacket.TYPE, CGenIdeaPacket.STREAM_CODEC, CGenIdeaPacket::handle)

@@ -3,10 +3,13 @@ import unittest
 
 from PIL import Image
 
-from subscription_sprites import render_sprite
+from subscription_sprites import render_atlas, render_sprite
 
 
 PALETTE = ['291822', '843927', 'ffbd64', 'fff2c4']
+ATLAS = dict(palette=['aa6940', '#91898d', 'a8b8c2', '67cbd4', '2a1e45', 'ffd752'],
+             rows=['...11...', '..1111..', '.111111.', '111..111',
+                   '111..111', '.111111.', '..1111..', '...11...'])
 # A 12x10 ring with uneven transparent padding and a 4x2 hole.
 RING = [
     '........',
@@ -24,6 +27,29 @@ RING = [
 
 
 class SpriteTests(unittest.TestCase):
+    def test_atlas_preserves_six_materials_and_glass_at_game_resolution(self):
+        data = render_atlas(ATLAS)
+        with Image.open(io.BytesIO(data)) as png:
+            self.assertEqual((png.format, png.mode, png.size), ('PNG', 'RGBA', (1536, 1024)))
+            atlas = png.resize((96, 64), getattr(Image, 'Resampling', Image).NEAREST)
+        alpha = atlas.getchannel('A')
+        self.assertEqual(alpha.getpixel((16, 48)), 0)
+        self.assertEqual(alpha.getpixel((0, 32)), 255)
+        self.assertEqual(alpha.crop((0, 0, 96, 32)).getextrema(), (255, 255))
+        self.assertEqual(alpha.crop((32, 32, 96, 64)).getextrema(), (255, 255))
+        cells = [atlas.crop((x, y, x + 32, y + 32)) for y in (0, 32) for x in (0, 32, 64)]
+        self.assertEqual(len({tile.tobytes() for tile in cells}), 6)
+        self.assertTrue(all(len(tile.getcolors()) > 1 for tile in cells))
+        self.assertIn((255, 215, 82, 255), [color for _, color in cells[5].getcolors()])
+        self.assertNotEqual(data, render_atlas(dict(ATLAS, rows=['1111....']*8)))
+
+    def test_atlas_rejects_bad_palette_and_unbounded_or_empty_masks(self):
+        for sample in ({}, dict(ATLAS, palette=PALETTE), dict(ATLAS, rows=['1' * 100] * 8),
+                       dict(ATLAS, rows=['........'] * 8), dict(ATLAS, rows=['11111111'] * 8),
+                       dict(ATLAS, rows=['download'] * 8)):
+            with self.subTest(sample=sample), self.assertRaises(ValueError):
+                render_atlas(sample)
+
     def test_centered_ring_preserves_palette_and_hole(self):
         data = render_sprite({'palette': PALETTE.copy(), 'rows': RING.copy()})
         self.assertIsInstance(data, bytes)

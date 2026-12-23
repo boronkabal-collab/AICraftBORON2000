@@ -1,4 +1,4 @@
-"""Server-owned Responses loop. The model only supplies a plan and Java source."""
+"""Server-owned generation loop. The model only supplies a plan and Java source."""
 import hashlib
 import json
 from pathlib import Path
@@ -128,9 +128,9 @@ def current(path, worker, approved):
 
 
 def run_job(worker, ident, record):
-    config = worker.config
+    config = provider.active_config(worker.config)
     if config.get('backend')!='openai_api' or not pool_client.enabled(config):
-        raise RuntimeError('OpenAI API and isolated safety controller required')
+        raise RuntimeError('A compatible API and isolated safety controller are required')
     path = Path(record['request_path'])
     req = json.loads(safety._read(path,262144))
     if worker.validate(path,req)!=(ident,record['target_key']):

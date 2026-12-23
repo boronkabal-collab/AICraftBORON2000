@@ -709,7 +709,8 @@ def _review(config, stage, receipt, data):
     # are supplied to this independent review. Reject all unexpected tool actions.
     try:
         if config.get('backend') != 'openai_api':
-            raise SafetyUnavailable('Independent OpenAI safety review is required')
+            raise SafetyUnavailable('Independent API safety review is required')
+        config = provider.active_config(config)
         model = config.get('safety_model') or config['model']
         effort = config.get('safety_reasoning_effort') or config.get('reasoning_effort','medium')
         meter = dict(request_id=receipt['request_id'],stage=stage,model=model,effort=effort)
@@ -735,7 +736,10 @@ def _review(config, stage, receipt, data):
         detail = decision.get('detail')
         location = f" {detail['issue']} {detail['file']}:{detail['line']}" if detail else ''
         raise SafetyError('Safety review denied: '+decision['category']+location)
-    return {**receipt,'approved':True,'stage':stage,'model':model,'effort':effort}
+    verdict={**receipt,'approved':True,'stage':stage,'model':model,'effort':effort}
+    if '_profile_revision' in config:
+        verdict['profile_revision']=config['_profile_revision']
+    return verdict
 
 
 def check_request(config, request):

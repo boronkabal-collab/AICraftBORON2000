@@ -34,6 +34,7 @@ Thumbs.db
 *.sig
 *token*.txt
 **/cloud_engineering_config.json
+**/profiles.json
 **/aicraft-common.toml
 !installer/aicraft-common.toml
 # Runtime files and player data

@@ -30,6 +30,8 @@ pool_control.py
 pool_recompile.py
 pool_security_worker.py
 prepare_quick_release.py
+provider_admin.py
+provider_profiles.py
 report_preflight.py
 subscription_sprites.py
 virtual_pool.py

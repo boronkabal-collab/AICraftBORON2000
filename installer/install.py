@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import secrets
 import shutil
-import stat
 import subprocess
 import sys
 import zipfile
@@ -14,6 +13,14 @@ import zipfile
 
 HERE = Path(__file__).resolve().parent
 REPO = HERE.parent
+# python -I excludes project modules. Load only the packaged validators.
+sys.path[:0] = [str(HERE), str(REPO / 'deploy')]
+try:
+    import set_key
+    import engineering_openai as provider
+finally:
+    del sys.path[:2]
+
 MOD = REPO / 'aicraft-functional'
 ENGINE = Path('/opt/aicraft-engineer')
 GAME = Path('/opt/minecraft-survival')
@@ -24,7 +31,8 @@ EVIDENCE = Path('/var/lib/aicraft-test')
 NODES = Path('/var/lib/aicraft-nodes')
 SYSTEMD = Path('/etc/systemd/system')
 JAVA = Path('/usr/lib/jvm/java-21-openjdk-amd64')
-API_KEY = Path('/etc/aicraft/openai.key')
+API_KEY = set_key.KEY
+PROFILES = Path('/var/lib/aicraft-providers')
 GAME_USER, ENGINE_USER = 'minecraft-survival', 'aicraft-engineer'
 NODE_USERS = ('aicraft-node-a', 'aicraft-node-b')
 SERVICES = ('minecraft-survival.service', 'aicraft-engineer.service', 'aicraft-test-controller.service',
@@ -92,18 +100,48 @@ def chosen_files(folder, suffix):
     return result
 
 
+def credential_path(settings):
+    """Keep the official credential separate from named HTTPS provider credentials."""
+    key = settings.get('api_key_file')
+    if key == '':
+        return None  # Deferred registration in game. API calls still require a credential.
+    require(isinstance(key, str), 'Expected an API credential path or an explicit empty string')
+    expected = API_KEY if provider.is_official(settings) else set_key.provider_path(Path(key).stem)
+    require(key == expected.as_posix(), 'Expected a server credential managed by installer/set_key.py')
+    return expected
+
+
+def game_configuration(settings):
+    """Only the model crosses into the game. The endpoint and token stay on the local gateway."""
+    model = settings.get('model')
+    require(isinstance(model, str) and provider.MODEL.fullmatch(model),
+            'Invalid model identifier')
+    template = regular(HERE / 'aicraft-common.toml').read_text(encoding='utf-8')
+    key = '"OpenAI Text Model" = '
+    require(template.count(key) == 1 and key + '""' in template.splitlines(),
+            'Expected one text model placeholder in the TOML template')
+    # This alphabet excludes quotes, backslashes and newlines.
+    # Serialize it as a complete basic string instead of interpolating raw text.
+    rendered = template.replace(key + '""', key + json.dumps(model, ensure_ascii=False))
+    return rendered.encode('utf-8')
+
+
 def controller_config(settings):
     env = settings['test_environment']
     require(settings['backend'] == 'openai_api' and settings['workspace'] == str(ENGINE)
-            and settings['api_key_file'] == str(API_KEY)
             and settings['state_directory'] == str(ENGINE / 'build/engineering-agent')
             and env['enabled'] is True and env['mode'] == 'server_virtual_player' and env['isolated_pool'] is True
             and env['url'].rstrip('/') == 'http://127.0.0.1:18086'
             and env['passed_index'] == str(EVIDENCE / 'passed-index.json')
             and env['token_file'] == str(ENGINE / 'build/test-environment-token.txt'),
             'Expected separate review and isolated virtual tests at the packaged paths')
+    # Check protocol and HTTPS settings before creating any users or state.
+    provider.validate_config(settings)
+    credential_path(settings)
     # Never copy a model response, secret or operator-specific working config.
     keys = ('backend', 'workspace', 'api_key_file', 'model', 'safety_model', 'safety_reasoning_effort',
+            'api_base', 'api_protocol', 'chat_format', 'chat_thinking', 'chat_token_limit',
+            'atlas_mode', 'atlas_model',
             'safety_timeout_seconds', 'publication_acceptance_mode', 'bounded_testing')
     config = {k: settings[k] for k in keys if k in settings}
     config.setdefault('safety_reasoning_effort', 'medium')
@@ -246,20 +284,25 @@ print(json.dumps(safety.trusted_fixture_pins(cfg, Path('/opt/aicraft-pool/refere
     save(POOL / 'pins.json', pins)
 
 
-def check_permissions():
+def check_permissions(credential):
     def access(user, flag, path):
         return subprocess.run(['/usr/sbin/runuser', '-u', user, '--', '/usr/bin/test', flag, str(path)],
                               cwd='/').returncode == 0
-    require(access(ENGINE_USER, '-r', API_KEY), 'Reviewer cannot read API credential')
-    for account in (GAME_USER, *NODE_USERS):
-        require(not access(account, '-r', API_KEY), f'API credential readable by {account}')
+    require(access(ENGINE_USER, '-w', PROFILES) and access(ENGINE_USER, '-x', PROFILES),
+            'Worker cannot access provider storage')
+    if credential is not None:
+        require(access(ENGINE_USER, '-r', credential), 'Reviewer cannot read API credential')
+    for account in (GAME_USER, 'aicraft-usage', *NODE_USERS):
+        require(not access(account, '-x', PROFILES), f'Provider storage accessible by {account}')
+        if credential is not None:
+            require(not access(account, '-r', credential), f'API credential readable by {account}')
     for account in (GAME_USER, ENGINE_USER, *NODE_USERS):
         require(not access(account, '-r', STATE / 'release.key'), 'Unexpected access to private key')
         require(not access(account, '-w', PUBLIC), 'Approval directory writable by a worker')
     require(access(GAME_USER, '-r', PUBLIC / 'public.der'), 'Game cannot read release key')
 
 
-def preflight():
+def preflight(credential):
     import grp
     import pwd
     import cryptography
@@ -273,7 +316,7 @@ def preflight():
             except KeyError:
                 continue
             raise ValueError(f'Existing user or group {name}. This is a first-install tool only')
-    for path in (ENGINE, GAME, STATE, NODES, PUBLIC, EVIDENCE, POOL, Path('/opt/aicraft-usage'),
+    for path in (ENGINE, GAME, STATE, NODES, PUBLIC, EVIDENCE, POOL, PROFILES, Path('/opt/aicraft-usage'),
                  Path('/var/lib/aicraft-usage'), Path('/var/lib/aicraft-usage-public'),
                  Path('/var/lib/aicraft-meter')):
         fresh(path)
@@ -283,15 +326,17 @@ def preflight():
         fresh(SYSTEMD / (name + '.d'))
     for unit in ('aicraft-node@a.service', 'aicraft-node@b.service'):
         fresh(SYSTEMD / unit)
-    for name in ('prepare_node.py', 'start-server.sh', 'runtime-files.txt', 'extras.py'):
+    for name in ('prepare_node.py', 'start-server.sh', 'runtime-files.txt', 'extras.py', 'set_key.py'):
         regular(HERE / name)
     for name in (HERE / 'runtime-files.txt').read_text(encoding='utf-8').splitlines():
         if name and not name.startswith('#'):
             require(Path(name).name == name and not name.startswith('.'), 'Invalid runtime file list')
             regular(REPO / 'deploy' / name)
-    info = regular(API_KEY).stat()
-    require(API_KEY.resolve() == API_KEY and info.st_uid == 0 and stat.S_IMODE(info.st_mode) in (0o600, 0o640)
-            and 16 <= info.st_size <= 1024, 'Configure a private API key with installer/set_key.py first')
+    if credential is not None:
+        command = 'installer/set_key.py' + ('' if credential == API_KEY else f' --provider {credential.stem}')
+        require(credential.is_file() and credential.resolve() == credential,
+                f'Configure a private API key with sudo python3 -I -B {command} first')
+        set_key.check_credential(credential)
     for path in (JAVA / 'bin/java', JAVA / 'bin/javac', Path('/usr/sbin/runuser'), Path('/usr/sbin/useradd'),
                  Path('/usr/bin/systemctl'), Path('/usr/bin/findmnt'),
                  Path('/etc/java-21-openjdk'), Path('/etc/ssl/certs/java')):
@@ -300,10 +345,15 @@ def preflight():
 
 def install(folder, artifact):
     settings = json.loads(regular(EXAMPLE).read_text(encoding='utf-8'))
+    require(not any(k in settings for k in ('api_key', 'token', 'bearer_token', 'authorization')),
+            'Inline credentials are unsupported. Use installer/set_key.py')
     config = controller_config(settings)
+    credential = credential_path(settings)
+    game_config = game_configuration(settings)
     runtime = runtime_files(folder)
     libs = classpath_inputs(MOD, artifact)
-    preflight()
+    sys.path.insert(0, str(HERE))
+    preflight(credential)
     os.umask(0o022)
     accounts()
     directory(POOL)
@@ -321,10 +371,9 @@ def install(folder, artifact):
     install_sdk(artifact, libs)
     pin_sdk()
     signing()
-    sys.path.insert(0, str(HERE))
     import extras
-    services = extras.install(REPO)
-    check_permissions()
+    services = extras.install(REPO, credential, game_config)
+    check_permissions(credential)
     for name in SERVICES:
         copy(HERE / name, SYSTEMD / name)
     subprocess.run(['/usr/bin/systemctl', 'daemon-reload'], check=True)

@@ -1,6 +1,7 @@
 ["Configs for AICraftingTable"]
 "OpenAI Key File" = "/opt/aicraft-engineer/build/subscription-image-token.txt"
-"OpenAI Text Model" = "gpt-6.2-sol"
+# Filled from the server model in cloud_engineering_config.example.json during installation.
+"OpenAI Text Model" = ""
 "OpenAI Image Model" = "aicraft-sprite"
 "OpenAI API Base" = "http://127.0.0.1:18085/v1"
 "OpenAI Image API Base" = "http://127.0.0.1:18085/v1"

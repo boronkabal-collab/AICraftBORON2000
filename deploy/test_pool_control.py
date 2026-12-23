@@ -16,6 +16,7 @@ from uuid import uuid4
 import zipfile
 
 import engineering_prd
+import provider_profiles
 from engineering_stop import StopRequested
 
 if os.name == 'nt':
@@ -58,6 +59,7 @@ class ControllerCase(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
         self.root = root
+        self.stub(provider_profiles, 'ROOT', root / 'profiles')
         self.ident = uuid4().hex[:24]
         state, engine, app = root / 'state', root / 'engine', root / 'app'
         live = root / 'world/aicraft/engineering'
@@ -123,6 +125,8 @@ class ControllerCase(unittest.TestCase):
         else:
             identity = control.safety.inspect_request(req)
             stage = 'safety_request'
+        if '_profile_revision' in cfg:
+            identity['profile_revision']=cfg['_profile_revision']
         return self.verdict(**identity, approved=True, stage=stage, model=cfg.get('safety_model') or cfg['model'],
                             effort=cfg['safety_reasoning_effort'])
 
@@ -130,6 +134,21 @@ class ControllerCase(unittest.TestCase):
 class ControllerRequestTests(ControllerCase):
     def check(self):
         return control.handle('check', {'request_id': self.ident})
+
+    def test_profile_switch_invalidates_cached_verdict_even_for_same_model(self):
+        fields=dict(provider_profiles.defaults('custom1'),api_base='https://api.example.com/v1',
+                    model='provider/coder:7b')
+        profile=provider_profiles.ROOT/'profiles.json'
+        for revision,expected in [('first',1),('first',1),('second',2)]:
+            write(profile,dict(active='custom1',revision=revision,
+                               accounts={'custom1':dict(fields=fields,key='synthetic-key-for-tests')}))
+            profile.chmod(0o600)
+            self.check()
+            self.assertEqual(self.worker.call_count,expected)
+            payload=json.loads(self.worker.call_args.kwargs['input'])
+            self.assertEqual(payload['config']['safety_model'],fields['model'])
+            self.assertEqual(payload['config']['_profile_revision'],revision)
+            self.assertNotIn('synthetic-key-for-tests',json.dumps(payload))
 
     def test_only_active_production_requests_and_owner_stop(self):
         with self.assertRaises(ValueError):

@@ -25,7 +25,7 @@ sudo systemctl is-active minecraft-survival.service aicraft-items.service
 sudo journalctl -b -u aicraft-items -u minecraft-survival -n 60 --no-pager
 ```
 
-Сначала проверьте, что обе службы активны. Строка `AICRAFT_ITEM_FAILED` указывает на ошибку обработки предмета. Сверьте `model` с `OpenAI Text Model` в [настройках](SETTINGS.md), доступ проекта API к выбранной модели и состояние оплаты. В поле `OpenAI Image Model` для локального обработчика должно остаться `aicraft-sprite`. Не вставляйте туда ключ.
+Сначала проверьте, что обе службы активны. Строка `AICRAFT_ITEM_FAILED` указывает на ошибку обработки предмета. В [меню `/aicraftapi`](PROVIDERS.md) проверьте активный профиль, модель, регион ключа и режим JSON. Сверьте доступ и оплату у провайдера. Поле `OpenAI Text Model` в TOML соответствует исходному `model` при установке и не меняется при выборе профиля в игре. В поле `OpenAI Image Model` для локального обработчика должно остаться `aicraft-sprite`. Не вставляйте туда ключ.
 
 ### Инженерный стол пишет «Агент: нет связи»
 

@@ -22,6 +22,7 @@ if __name__=='__main__':
 
 import engineering_safety as safety
 import engineering_lighting
+import engineering_openai as provider
 import isolated_virtual_runner as runner
 from isolated_virtual_runner import ENGINE, STATE, LIVE, JOBS, read, put, bounded, parent
 from engineering_stop import require_running
@@ -115,7 +116,12 @@ def review(config,req,content=None,sources=None):
         # snapshot is in scope. Never regrade installed modules or stored grants.
         engineering_lighting.check_lighting(sources,content)
     identity.update(model=config.get('safety_model') or config['model'],effort=config['safety_reasoning_effort'])
-    digest=hashlib.sha256(json.dumps(identity,sort_keys=True).encode()).hexdigest()
+    if '_profile_revision' in config:
+        identity['profile_revision']=config['_profile_revision']
+    # Two providers can expose the same model ID. Never reuse their verdicts
+    # across gateways, even for an operator-supplied static configuration.
+    endpoint={field:config.get(field) for field in ('api_base','api_protocol','chat_format','chat_thinking')}
+    digest=hashlib.sha256(json.dumps([identity,endpoint],sort_keys=True).encode()).hexdigest()
     cache=STATE/'verdicts'/(digest+'.json')
     with _locks[int(digest[:2],16)%len(_locks)]:
         verdict=read(cache)
@@ -269,6 +275,10 @@ def handle(action,data):
     config['safety_trusted_classes']=read(APP/'pins.json')
     ident=(data.get('manifest') or {}).get('request_id') if action=='publish' else data.get('request_id')
     req=validate_request(ident)
+    try:
+        config=provider.active_config(config)
+    except (provider.ProviderError,OSError,KeyError,ValueError,TypeError) as exc:
+        raise safety.SafetyUnavailable('No active review profile') from exc
     if action=='check':
         review(config,req)
         return {'status':'approved','request_sha256':safety.inspect_request(req)['request_sha256']}

@@ -13,6 +13,7 @@ UMask=0027
 Environment=LANG=C.UTF-8
 LimitCORE=0
 PrivateTmp=yes
+ReadOnlyPaths=/var/lib/aicraft-providers
 ProtectHome=yes
 ProtectKernelTunables=yes
 ProtectKernelModules=yes

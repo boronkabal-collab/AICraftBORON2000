@@ -63,8 +63,9 @@ def _append(event):
         os.close(fd)
 
 
-def _label(name):
-    return name if isinstance(name, str) and re.fullmatch(r'[A-Za-z0-9_.-]{1,72}', name) else 'unknown'
+def _label(name, *, model=False):
+    pattern = r'[A-Za-z0-9_][A-Za-z0-9_.:/@+-]{0,159}' if model else r'[A-Za-z0-9_.-]{1,72}'
+    return name if isinstance(name, str) and re.fullmatch(pattern, name) else 'unknown'
 
 
 def capture(stdout_bytes, *, stage, model=None, effort=None, request_id=None,
@@ -102,7 +103,7 @@ def capture(stdout_bytes, *, stage, model=None, effort=None, request_id=None,
             meta = dict(request_id=request_id, station='engineering')
         # A retry starts a fresh thread even if the operation/request ID is reused.
         key = thread or (f'{request_id}-{attempt}' if request_id and attempt else str(uuid.uuid4()))
-        _append(dict(meta, event_id=key, stage=_label(stage), model=_label(model), effort=_label(effort),
+        _append(dict(meta, event_id=key, stage=_label(stage), model=_label(model, model=True), effort=_label(effort),
                      attempt=attempt, turns=turns, stamp=timestamp or int(datetime.now(timezone.utc).timestamp()),
                      status=('completed' if success else 'partial') if turns else 'unmeasured',
                      historical=historical, **totals))

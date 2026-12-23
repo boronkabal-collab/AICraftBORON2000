@@ -107,11 +107,13 @@ PLAN = dict(goal='Highlight player',controls='Use held item',
                            checks=[dict(id='glow',operator='eq',expected=True)])])
 
 
-class WorkflowTests(unittest.TestCase):
-    def setUp(self):
+class WorkflowFixture:
+    """Temporary world with real compilation and simulated game-server receipts."""
+    def setup_workflow(self, *, player='synthetic-player', fake_provider=True):
         stack=ExitStack()
         self.addCleanup(stack.close)
         self.root=Path(stack.enter_context(tempfile.TemporaryDirectory()))
+        stack.enter_context(patch('provider_profiles.ROOT',self.root/'providers'))
         self.config=cfg=read_json(ROOT/'deploy/cloud_engineering_config.example.json')
         cfg.update(workspace=str(self.root),world=str(self.root/'world'),
                    state_directory=str(self.root/'build/state'),max_attempts=1,
@@ -124,7 +126,7 @@ class WorkflowTests(unittest.TestCase):
         (self.root/'deploy').mkdir()
         prompt='deploy/engineering_agent_prompt.md'
         (self.root/prompt).write_bytes((ROOT/prompt).read_bytes())
-        atomic_json(self.path,dict(request_id=RID,requester_uuid='synthetic-player',
+        atomic_json(self.path,dict(request_id=RID,requester_uuid=player,
                                    schema_version=1,action='add_item_mechanic',world_path=cfg['world'],
                                    item_name='Glow',user_mechanic_description='Highlight the user on use',
                                    target_key=TARGET,status='pending'))
@@ -133,8 +135,9 @@ class WorkflowTests(unittest.TestCase):
         stack.enter_context(patch.object(api,'sdk',return_value=api.sdk(ROOT)))
         stack.enter_context(patch.object(api.builder,'ROOT',self.root))
         stack.enter_context(patch.object(api.builder,'prepare_classpath'))
-        self.calls=stack.enter_context(patch.object(provider,'request',side_effect=self.answer))
-        self.meter=stack.enter_context(patch.object(player_meter,'capture'))
+        if fake_provider:
+            self.calls=stack.enter_context(patch.object(provider,'request',side_effect=self.answer))
+            self.meter=stack.enter_context(patch.object(player_meter,'capture'))
         self.controller=stack.enter_context(patch.object(pool_client,'post',side_effect=self.handle))
 
     def answer(self,cfg,payload,timeout):
@@ -184,6 +187,11 @@ class WorkflowTests(unittest.TestCase):
             atomic_json(self.worker.engineering/'responses'/data['name'],dict(data['manifest'],status='loaded'))
             return dict(status='queued')
         self.fail(action)
+
+
+class WorkflowTests(WorkflowFixture,unittest.TestCase):
+    def setUp(self):
+        self.setup_workflow()
 
     def test_edited_request_denied(self):
         self.controller.side_effect=None

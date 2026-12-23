@@ -141,6 +141,9 @@ tasks.register('verifyCoreAssets') {
          "${prefix}/dynamic/ReleaseSignatures.class",
          "${prefix}/dynamic/client/DynamicClientMechanic.class",
          "${prefix}/dynamic/client/RemoteClientModules.class",
+         "${prefix}/client/ProviderScreen.class",
+         "${prefix}/client/ProviderEnvelope.class",
+         "${prefix}/network/ProviderAdmin.class",
          "${prefix}/gpt/GenerationContext.class"].each { entry ->
             if (archive.matching { include entry }.isEmpty()) {
                 throw new GradleException("Incomplete public JAR, missing ${entry}")

@@ -24,8 +24,9 @@ def write_new(path, data, owner, group, mode):
     path.chmod(mode)
 
 
-def install(root):
-    grant_access()
+def install(root, credential, game_config):
+    if credential is not None:
+        grant_access(credential)
     try:
         pwd.getpwnam(USAGE)
     except KeyError:
@@ -35,6 +36,7 @@ def install(root):
         raise RuntimeError('A dedicated, new aicraft-usage user is required')
     # The setgid spool is readable by the importer and writable only by the API worker.
     for name,owner,group,mode in (
+            ('/var/lib/aicraft-providers',WORKER,WORKER,0o700),
             ('/var/lib/aicraft-meter',WORKER,USAGE,0o2750),
             ('/var/lib/aicraft-usage',USAGE,USAGE,0o700),
             ('/var/lib/aicraft-usage-public',USAGE,MC,0o2750),
@@ -47,6 +49,5 @@ def install(root):
               (root/'deploy/player_usage.py').read_bytes(), 'root','root',0o644)
     write_new(ENGINE/'build/subscription-image-token.txt',
               secrets.token_hex(32).encode()+b'\n', 'root', MC, 0o640)
-    write_new(GAME/'config/aicraft-common.toml',
-              (root/'installer/aicraft-common.toml').read_bytes(), MC, MC, 0o640)
+    write_new(GAME/'config/aicraft-common.toml', game_config, MC, MC, 0o640)
     return ['aicraft-items.service','aicraft-usage.timer']

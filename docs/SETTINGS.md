@@ -4,11 +4,30 @@
 
 ## API владельца сервера
 
-Выполните из корня проекта в локальном терминале администратора команду `sudo python3 -I -B installer/set_key.py`. Ввод скрыт. Ключ хранится в `/etc/aicraft/openai.key`, доступном администратору и служебному пользователю генерации. Для ротации запустите ту же команду. Если старый ключ стал публичным, отзовите его в панели провайдера.
+Самый простой способ — [меню `/aicraftapi` в игре](PROVIDERS.md). При выборе этого способа оставьте `api_key_file` пустой строкой. Профиль из игры имеет приоритет над файловой конфигурацией. Веб-поиск в поставке отключён.
 
-Ключ не нужно вставлять в Java, TOML, JSON, аргументы запуска, переменные клиента или сообщения в игре. Мод обращается к локальной службе через отдельный токен установки. Серверные службы используют OpenAI API без входа в аккаунт ChatGPT. Баланс и доступность моделей проверяются в вашем проекте API. Внешний веб-поиск в поставке отключён.
+### Вариант для терминала
 
-Перед установкой откройте [пример настроек](../deploy/cloud_engineering_config.example.json). В рабочей установке основной файл находится в `/opt/aicraft-engineer/deploy/cloud_engineering_config.json`.
+Перед установкой откройте [пример настроек](../deploy/cloud_engineering_config.example.json). Для OpenAI выполните `sudo python3 -I -B installer/set_key.py` из корня проекта и укажите в JSON `"api_key_file": "/etc/aicraft/openai.key"`. Ввод ключа скрыт. Для другого сервиса задайте отдельный файл. Например, для DeepSeek выполните `sudo python3 -I -B installer/set_key.py --provider deepseek` и замените соответствующие поля в примере следующими значениями, сохранив остальные настройки.
+
+```json
+{
+  "backend": "openai_api",
+  "api_base": "https://api.deepseek.com",
+  "api_protocol": "chat_completions",
+  "api_key_file": "/etc/aicraft/deepseek.key",
+  "model": "deepseek-flash",
+  "safety_model": "deepseek-flash",
+  "chat_format": "json_object",
+  "chat_thinking": "thinking_disabled",
+  "chat_token_limit": "max_tokens",
+  "atlas_mode": "auto"
+}
+```
+
+`backend` обозначает общий адаптер и остаётся `openai_api`. Протоколы — `responses` и `chat_completions`. Во втором случае `chat_format` принимает `json_object`, `json_schema` или `prompt`. Режимы `chat_thinking` — `omit`, `reasoning_effort`, `thinking_disabled` или `enable_thinking_false`. Лимит ответа передаётся через `max_tokens` либо `max_completion_tokens`. В режиме `atlas_mode=auto` запрос картинки делается только для листа материалов у OpenAI. Явный `images` требует совместимого `/images/generations`, модели `atlas_model` и ответа `b64_json`. Режим `local` для листа означает отрисовку PNG по данным текстовой модели.
+
+Никогда не записывайте сам ключ в JSON, TOML, параметры запуска или чат. В JSON указывается только путь. Для смены ключа запустите соответствующий `set_key.py` ещё раз. При смене провайдера используйте новый файл ключа. Рабочий файл генератора расположен в `/opt/aicraft-engineer/deploy/cloud_engineering_config.json`.
 
 | Параметр | Значение в поставке | Назначение |
 | --- | --- | --- |
@@ -20,7 +39,7 @@
 | `parallel_per_player` | 1 | Одновременные задания одного игрока, максимум 2 |
 | `max_attempts` | 5 | Верхняя граница попыток генерации механики при исправимых ошибках |
 
-При смене `model` обновите `OpenAI Text Model` в [шаблоне мода](../installer/aicraft-common.toml). Для работающего сервера синхронизируйте модели с `/opt/aicraft-pool/controller.json` и `/opt/minecraft-survival/config/aicraft-common.toml`, затем перезапустите службы по [инструкции](INSTALL-SERVER.md). Строка `aicraft-sprite` в TOML нужна локальному обработчику иконок. Не заменяйте её на имя модели.
+При изменении файловой конфигурации после установки согласуйте настройки провайдера, модели и пути с `/opt/aicraft-pool/controller.json`. Поле `OpenAI Text Model` в `/opt/minecraft-survival/config/aicraft-common.toml` должно совпадать с файловым `model`. Сохраните маркер `aicraft-sprite`. Дождитесь окончания работ, перезапустите `aicraft-items`, `aicraft-test-controller`, `aicraft-engineer` и основной сервер. Для переключения через меню правка файлов и перезапуск не нужны.
 
 ## Расход конкретного игрока
 

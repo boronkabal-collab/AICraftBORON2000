@@ -23,7 +23,7 @@ ProtectKernelModules=yes
 ProtectControlGroups=yes
 ReadWritePaths=/opt/minecraft-survival
 ReadOnlyPaths=/opt/minecraft-survival/mods /opt/minecraft-survival/libraries /var/lib/aicraft-approvals
-InaccessiblePaths=/var/lib/aicraft-pool /var/lib/aicraft-nodes /var/lib/aicraft-test /etc/aicraft
+InaccessiblePaths=/var/lib/aicraft-pool /var/lib/aicraft-nodes /var/lib/aicraft-test /var/lib/aicraft-providers -/etc/aicraft
 LimitCORE=0
 
 [Install]

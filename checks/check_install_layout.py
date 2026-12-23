@@ -21,7 +21,9 @@ def main():
         raise SystemExit('Run the staging test as an unprivileged user')
     settings = json.loads(setup.EXAMPLE.read_bytes())
     policy = setup.controller_config(settings)
-    jar = setup.MOD / 'build/libs/aicraft-1.8.0-public.1.jar'
+    credential = setup.credential_path(settings)
+    game_config = setup.game_configuration(settings)
+    jar = setup.MOD / 'build/libs/aicraft-1.8.0-public.2.jar'
     libs = setup.classpath_inputs(setup.MOD,jar)
     with tempfile.TemporaryDirectory() as name:
         base=Path(name)
@@ -54,7 +56,7 @@ def main():
         (base/'var/lib').mkdir(parents=True)
         with patch.multiple(setup,**paths), patch.object(shutil,'chown'), \
              patch.multiple(extras,GAME=paths['GAME'],ENGINE=paths['ENGINE'],Path=local), \
-             patch.object(extras,'grant_access'), patch.object(extras.pwd,'getpwnam',side_effect=KeyError), \
+             patch.object(extras,'grant_access') as grant, patch.object(extras.pwd,'getpwnam',side_effect=KeyError), \
              patch.object(extras.subprocess,'run') as mocked:
             for path in (setup.POOL,setup.PUBLIC,setup.STATE):
                 setup.directory(path)
@@ -62,7 +64,14 @@ def main():
             setup.install_worker(settings,policy)
             setup.install_sdk(jar,libs)
             setup.signing()
-            enabled = extras.install(ROOT)
+            enabled = extras.install(ROOT, credential, game_config)
+            if credential is None:
+                grant.assert_not_called()
+            else:
+                grant.assert_called_once_with(credential)
+            profiles = local(setup.PROFILES)
+            assert stat.S_IMODE(profiles.stat().st_mode)==0o700 and not list(profiles.iterdir())
+            shutil.chown.assert_any_call(profiles, setup.ENGINE_USER, setup.ENGINE_USER)
             assert all(i in setup.SERVICES for i in enabled)
             assert mocked.call_count == 1 and mocked.call_args.args[0][0]=='useradd'
             assert stat.S_IMODE((setup.STATE/'release.key').stat().st_mode)==0o600
@@ -72,16 +81,22 @@ def main():
             config = tomllib.loads((setup.GAME/'config/aicraft-common.toml').read_text())['Configs for AICraftingTable']
             for key in ('OpenAI Key File','OpenAI Image Key File'):
                 token=local(config[key])
-                assert len(token.read_bytes().strip())==64 and token!=local(setup.API_KEY)
+                assert len(token.read_bytes().strip())==64
+                assert token != local(setup.API_KEY) and (credential is None or token != local(credential))
                 assert stat.S_IMODE(token.stat().st_mode)==0o640
             assert config['OpenAI Text Model']==settings['model']
             assert config['OpenAI API Base']==config['OpenAI Image API Base']=='http://127.0.0.1:18085/v1'
             assert config['OpenAI Image Model']=='aicraft-sprite'
-            assert not local(setup.API_KEY).exists()
+            assert not local(setup.API_KEY).exists() and (credential is None or not local(credential).exists())
+            saved = json.loads((setup.POOL/'controller.json').read_bytes())
+            deployed = json.loads((setup.ENGINE/'deploy'/setup.CONFIG).read_bytes())
+            for field in ('api_protocol', 'api_base', 'api_key_file', 'model', 'safety_model',
+                          'chat_format', 'chat_thinking', 'chat_token_limit', 'atlas_mode', 'atlas_model'):
+                assert saved.get(field) == deployed.get(field) == settings.get(field)
         # Independent import in the staged directories only. No local source tree on sys.path.
         python = sys.executable
-        for where,names in ((paths['ENGINE']/'deploy','engineering_agent,engineering_api,item_gateway,player_meter'),
-                            (paths['POOL']/'lib','pool_control,pool_recompile,pool_security_worker,engineering_safety')):
+        for where,names in ((paths['ENGINE']/'deploy','engineering_agent,engineering_api,item_gateway,player_meter,provider_profiles,provider_admin'),
+                            (paths['POOL']/'lib','pool_control,pool_recompile,pool_security_worker,engineering_safety,provider_profiles')):
             script = 'import sys; sys.path.insert(0,sys.argv[1]); import '+names
             if 'engineering_api' in names:
                 script += '; from pathlib import Path; assert engineering_api.sdk(Path(sys.argv[1]).parent)'

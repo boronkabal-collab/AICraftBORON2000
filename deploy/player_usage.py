@@ -109,7 +109,8 @@ def register_players(con, mc):
 def save_event(con, mc, event, owners):
     def label(key):
         value=event.get(key)
-        if not isinstance(value,str) or not re.fullmatch(r'[A-Za-z0-9_.-]{1,72}',value):
+        pattern = r'[A-Za-z0-9_][A-Za-z0-9_.:/@+-]{0,159}' if key=='model' else r'[A-Za-z0-9_.-]{1,72}'
+        if not isinstance(value,str) or not re.fullmatch(pattern,value):
             raise ValueError(key)
         return value
 
