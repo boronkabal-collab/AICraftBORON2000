@@ -2,7 +2,7 @@
 
 [Документация](README.md) · [Главная](../README.md) · [Интерфейс динамического модуля](../aicraft-functional/src/main/resources/data/aicraft/dynamic/DYNAMIC_MODULES.md)
 
-Версия `1.8.0-public.2` рассчитана на Minecraft Java 1.21.1, NeoForge 21.1.241 и JDK 21. Компиляция обычного мода и локальные тесты не требуют ключа API. Для первой сборки нужны доступ к репозиториям Gradle, Mojang и NeoForge и место под кэш. На Linux нужны Python 3.12, Pillow и cryptography из [инструкции сервера](INSTALL-SERVER.md).
+Версия `1.8.0-public.3` рассчитана на Minecraft Java 1.21.1, NeoForge 21.1.241 и JDK 21. Компиляция обычного мода и локальные тесты не требуют ключа API. Для первой сборки нужны доступ к репозиториям Gradle, Mojang и NeoForge и место под кэш. На Linux нужны Python 3.12, Pillow и cryptography из [инструкции сервера](INSTALL-SERVER.md).
 
 ## Сборка из корня проекта
 
@@ -26,7 +26,7 @@ python -B -m unittest discover
 Set-Location ..
 ```
 
-Результат сборки находится в `aicraft-functional/build/libs/aicraft-1.8.0-public.2.jar`. На сервере собирайте проект заново в Linux. Список `build/dynamic-module-classpath.txt` содержит пути текущей машины. Копирование списка из Windows нарушит установку. Для сборки нужны корневой `LICENSE` и оба файла лицензий в каталоге мода.
+Результат сборки находится в `aicraft-functional/build/libs/aicraft-1.8.0-public.3.jar`. На сервере собирайте проект заново в Linux. Список `build/dynamic-module-classpath.txt` содержит пути текущей машины. Копирование списка из Windows нарушит установку. Для сборки нужны корневой `LICENSE` и оба файла лицензий в каталоге мода.
 
 ## Что проверяют тесты
 

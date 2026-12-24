@@ -4,6 +4,12 @@
 
 Мод для Minecraft Java 1.21.1, в котором игроки создают предметы и придумывают, как они будут работать. Владелец сервера выбирает OpenAI, DeepSeek, Qwen, GLM или совместимый API прямо в Minecraft через [меню `/aicraftapi`](docs/PROVIDERS.md). Игрокам нужны только NeoForge и мод.
 
+**[Скачать мод и серверный комплект](https://github.com/boronkabal-collab/AICraftBORON2000/releases/latest)** · [Ресурспак для public.1 и public.2](https://github.com/boronkabal-collab/AICraftBORON2000/releases/download/v1.8.0-public.3/AICraft-Workstations-1.21.1.zip)
+
+![Слева направо — инженерный стол с чертежом, алхимический стол с колбой и деконструктор с валами](docs/workstations.png)
+
+С версии **1.8.0-public.3** все три стола получили собственные текстуры 16×16. Они уже встроены в мод. На старых версиях можно [включить те же текстуры без обновления сервера](docs/CLIENT.md#оформление-столов).
+
 ## Документация
 
 | Мне нужно | С чего начать |

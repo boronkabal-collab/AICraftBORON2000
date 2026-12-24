@@ -23,7 +23,7 @@ def main():
     policy = setup.controller_config(settings)
     credential = setup.credential_path(settings)
     game_config = setup.game_configuration(settings)
-    jar = setup.MOD / 'build/libs/aicraft-1.8.0-public.2.jar'
+    jar = setup.MOD / 'build/libs/aicraft-1.8.0-public.3.jar'
     libs = setup.classpath_inputs(setup.MOD,jar)
     with tempfile.TemporaryDirectory() as name:
         base=Path(name)

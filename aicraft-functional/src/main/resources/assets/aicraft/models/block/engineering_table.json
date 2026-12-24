@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "top": "minecraft:block/smithing_table_top",
-    "bottom": "minecraft:block/oak_planks",
-    "side": "minecraft:block/smithing_table_side"
+    "down": "aicraft:block/engineering_table_bottom",
+    "east": "aicraft:block/engineering_table_tools",
+    "north": "aicraft:block/engineering_table_gear",
+    "particle": "aicraft:block/engineering_table_tools",
+    "south": "aicraft:block/engineering_table_gear",
+    "up": "aicraft:block/engineering_table_top",
+    "west": "aicraft:block/engineering_table_tools"
   }
 }

@@ -1,8 +1,12 @@
 {
-  "parent": "minecraft:block/cube_bottom_top",
+  "parent": "minecraft:block/cube",
   "textures": {
-    "top": "minecraft:block/stonecutter_top",
-    "bottom": "minecraft:block/oak_planks",
-    "side": "minecraft:block/smooth_stone"
+    "down": "aicraft:block/deconstructor_bottom",
+    "east": "aicraft:block/deconstructor_fan",
+    "north": "aicraft:block/deconstructor_grate",
+    "particle": "aicraft:block/deconstructor_fan",
+    "south": "aicraft:block/deconstructor_grate",
+    "up": "aicraft:block/deconstructor_top",
+    "west": "aicraft:block/deconstructor_fan"
   }
 }

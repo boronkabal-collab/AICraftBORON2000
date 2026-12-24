@@ -129,8 +129,38 @@ tasks.register('verifyCoreAssets') {
                 throw new GradleException("Missing packaged aicraft item model: ${name}")
             }
         }
-        if (archive.matching { include 'assets/aicraft/textures/**/*.png' }.isEmpty()) {
-            throw new GradleException('Missing packaged aicraft textures')
+        // Check the actual JAR so a missing sprite or fallback to vanilla art fails the build.
+        new java.util.zip.ZipFile(tasks.named('jar').get().archiveFile.get().asFile).withCloseable { jar ->
+            def asset = { String path ->
+                def entry = jar.getEntry("assets/aicraft/${path}")
+                if (entry == null) throw new GradleException("Missing workstation asset: ${path}")
+                jar.getInputStream(entry).withCloseable { it.bytes }
+            }
+            def json = { String path -> new groovy.json.JsonSlurper().parse(asset(path), 'UTF-8') }
+            def tops = [] as Set
+            ['ai_crafting_table', 'engineering_table', 'deconstructor'].each { name ->
+                def ref = "aicraft:block/${name}".toString()
+                if (json("models/item/${name}.json").parent != ref ||
+                        json("blockstates/${name}.json").variants[''].model != ref) {
+                    throw new GradleException("Block and item must use ${ref}")
+                }
+                def textures = json("models/block/${name}.json").textures
+                if (!tops.add(textures.up)) throw new GradleException("Duplicate worktop: ${name}")
+                ['up', 'down', 'north', 'south', 'west', 'east', 'particle'].each { face ->
+                    String id = textures[face]
+                    if (!id?.startsWith("aicraft:block/${name}_")) {
+                        throw new GradleException("Missing custom texture for ${name} ${face}")
+                    }
+                    def path = "textures/${id.substring('aicraft:'.length())}.png"
+                    def image = javax.imageio.ImageIO.read(new ByteArrayInputStream(asset(path)))
+                    if (!image || image.width != 16 || image.height % 16 != 0) {
+                        throw new GradleException("Expected 16x16 frames in ${path}")
+                    }
+                    if (image.height > 16 && !(json(path + '.mcmeta').animation instanceof Map)) {
+                        throw new GradleException("Missing animation for ${path}")
+                    }
+                }
+            }
         }
         def prefix = 'com/watermelon0117/aicraft'
         ['META-INF/LICENSE', 'META-INF/LICENSE-UPSTREAM', 'META-INF/LICENSE-AICraftBORON2000',
