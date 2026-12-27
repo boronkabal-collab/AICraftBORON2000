@@ -21,7 +21,7 @@ bash ./gradlew clean build writeDynamicModuleClasspath
 cd ..
 ```
 
-Сохраните каталог `aicraft-functional/build` и кэш Gradle до конца установки. Помимо `aicraft-1.8.0-public.3.jar` нужны скомпилированные классы и список библиотек `dynamic-module-classpath.txt`. Установщик сверит JAR с классами и сделает отдельные копии библиотек для генератора и для контроля сборок.
+Сохраните каталог `aicraft-functional/build` и кэш Gradle до конца установки. Помимо `aicraft-1.8.0-public.4.jar` нужны скомпилированные классы и список библиотек `dynamic-module-classpath.txt`. Установщик сверит JAR с классами и сделает отдельные копии библиотек для генератора и для контроля сборок.
 
 ## 2. Чистая установка NeoForge
 
@@ -46,7 +46,7 @@ mkdir "$HOME/neoforge-clean"
 ```bash
 sudo python3 -I -B installer/install.py \
   --neoforge-dir "$HOME/neoforge-clean" \
-  --jar aicraft-functional/build/libs/aicraft-1.8.0-public.3.jar
+  --jar aicraft-functional/build/libs/aicraft-1.8.0-public.4.jar
 ```
 
 Для игры создаётся отдельный токен локальной службы предметов. Службы после установки ещё остановлены.
@@ -87,7 +87,7 @@ printf '%s\n' 'whitelist add YourPlayer' | sudo -u minecraft-survival timeout 3 
 sudo journalctl -u minecraft-survival -n 15 --no-pager
 ```
 
-Если ключ ещё не задан, войдите под своим аккаунтом оператора и [настройте сервис в игре](PROVIDERS.md). Затем сообщите игрокам адрес и передайте им тот же `aicraft-1.8.0-public.3.jar` из `aicraft-functional/build/libs`. Следуйте [инструкции для клиента](CLIENT.md). Для инженерного стола игрок должен явно доверить серверу загрузку Java-модулей через аргумент `-Daicraft.trustedModuleServers`. Сначала проверьте выдачу названия и иконки, затем одну простую заявку на инженерном столе. Дождитесь публикации, проверьте поведение в игре и отображение предмета на клиенте. После первого расхода сверьте [отчёт и лимиты игроков](SETTINGS.md).
+Если ключ ещё не задан, войдите под своим аккаунтом оператора и [настройте сервис в игре](PROVIDERS.md). Затем сообщите игрокам адрес и передайте им тот же `aicraft-1.8.0-public.4.jar` из `aicraft-functional/build/libs`. Следуйте [инструкции для клиента](CLIENT.md). Для инженерного стола игрок должен явно доверить серверу загрузку Java-модулей через аргумент `-Daicraft.trustedModuleServers`. Сначала проверьте выдачу названия и иконки, затем одну простую заявку на инженерном столе. Дождитесь публикации, проверьте поведение в игре и отображение предмета на клиенте. После первого расхода сверьте [отчёт и лимиты игроков](SETTINGS.md).
 
 ## Что запущено
 

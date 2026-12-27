@@ -83,7 +83,7 @@ public final class SpecialItemManager {
     private void dirtyAndSync() {
         if (isServer) {
             ServerSide.data().setDirty();
-            PacketHandler.sendToAllClients(new CSyncSpecialItemsPacket(ServerSide.data().data));
+            ServerSide.syncCatalog();
             ServerSide.notifyMechanics();
         }
     }
@@ -119,6 +119,11 @@ public final class SpecialItemManager {
 
         public static GlobalData data() {
             return GlobalData.get(SERVER);
+        }
+
+        public static void syncCatalog() {
+            if (SERVER != null && !SERVER.getPlayerList().getPlayers().isEmpty())
+                PacketHandler.sendToAllClients(CSyncSpecialItemsPacket.forCatalog(data().data));
         }
 
         public static void notifyMechanics() {

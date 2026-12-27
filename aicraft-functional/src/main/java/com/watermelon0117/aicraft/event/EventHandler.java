@@ -80,7 +80,7 @@ public class EventHandler {
     @SubscribeEvent
     public static void onLogin(PlayerEvent.PlayerLoggedInEvent e) {
         if (e.getEntity() instanceof ServerPlayer sp) {
-            PacketHandler.sendToPlayer(new CSyncSpecialItemsPacket(SpecialItemManager.ServerSide.data().data), sp);
+            PacketHandler.sendToPlayer(CSyncSpecialItemsPacket.forCatalog(SpecialItemManager.ServerSide.data().data), sp);
             PacketHandler.sendToPlayer(new CSyncRecipesPacket(RecipeManager.get().recipesFor(sp.getUUID())), sp);
             TextureManager.loadFromFileAsync().thenAccept(map-> PacketHandler.sendToPlayer(new CSendAllTexturePacket(map), sp));
             com.watermelon0117.aicraft.items.MechanicNotices.publish(sp.server, sp);

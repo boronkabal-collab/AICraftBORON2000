@@ -84,12 +84,35 @@ public final class ProviderAdmin implements CustomPacketPayload {
     @SubscribeEvent
     public static void register(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("aicraftapi")
-                // Minecraft sends the command tree before inserting this player into playersByUUID.
-                .requires(source -> source.hasPermission(4) && authorized(source.getPlayer()))
+                // Only operators can see the command. Authorization of the actual
+                // secret-management operation remains unchanged. Explain why a
+                // setup cannot open the menu instead of hiding the command.
+                .requires(source -> source.hasPermission(4))
                 .executes(ctx -> {
-                    var player = ctx.getSource().getPlayer();
-                    if (!ctx.getSource().hasPermission(4) || !allowed(player)) return 0;
-                    return submit(player, true, null) ? 1 : 0;
+                    var source = ctx.getSource();
+                    var player = source.getPlayer();
+                    if (!source.hasPermission(4)) return 0;
+                    if (player == null) {
+                        source.sendFailure(net.minecraft.network.chat.Component.literal("AICraft: /aicraftapi opens an in-game menu. Join as a level-4 operator."));
+                        return 0;
+                    }
+                    if (!player.getServer().isDedicatedServer()) {
+                        source.sendFailure(net.minecraft.network.chat.Component.literal("AICraft: API menu requires a dedicated server. See docs/INSTALL-SERVER.md."));
+                        return 0;
+                    }
+                    if (!authorized(player)) {
+                        source.sendFailure(net.minecraft.network.chat.Component.literal("AICraft: API menu requires online-mode=true, an authenticated encrypted connection and OP level 4. No API data was accessed."));
+                        return 0;
+                    }
+                    if (!allowed(player)) {
+                        source.sendFailure(net.minecraft.network.chat.Component.literal("AICraft: API menu unavailable. Reconnect using the same public.2+ mod version as the server."));
+                        return 0;
+                    }
+                    if (!submit(player, true, null)) {
+                        source.sendFailure(net.minecraft.network.chat.Component.literal("AICraft: API menu request is busy. Wait a moment and retry."));
+                        return 0;
+                    }
+                    return 1;
                 }));
     }
 

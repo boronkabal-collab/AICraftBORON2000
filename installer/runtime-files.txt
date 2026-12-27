@@ -7,6 +7,7 @@ engineering_file_limits.py
 engineering_fixture_integrity.py
 engineering_lighting.py
 engineering_media_contract.py
+engineering_memory_gate.py
 engineering_openai.py
 engineering_prd.py
 engineering_public_progress.py
@@ -15,6 +16,7 @@ engineering_stop.py
 engineering_suitability.py
 engineering_temporal.py
 engineering_test_contract.py
+engineering_ui_history.py
 engineering_variant_budget.py
 engineering_visual_wiring.py
 icon_normalizer.py

@@ -14,6 +14,11 @@ public class CraftingSlotItemHandler extends SlotItemHandler {
     @Override
     public void setChanged() {
         super.setChanged();
+        // A shift-click can change the existing stack in place, bypassing ItemStackHandler.
+        var level = menu.blockEntity.getLevel();
+        if (level != null && !level.isClientSide) {
+            menu.blockEntity.setChanged();
+        }
         this.menu.slotsChanged();
     }
 }

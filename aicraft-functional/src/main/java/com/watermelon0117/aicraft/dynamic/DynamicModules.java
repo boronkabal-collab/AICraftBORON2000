@@ -25,6 +25,7 @@ public final class DynamicModules {
     static final Map<String,Loaded> testing=new ConcurrentHashMap<>();
     private static final Map<String,Long> rejectedMessages=new java.util.HashMap<>();
     private static MinecraftServer owner;
+    private static boolean catalogSyncPending;
     private static Path root;
     record Loaded(DynamicMechanic mechanic,ModuleScope scope,URLClassLoader loader,JsonObject manifest) {
         void close(String supersededBy){if(supersededBy!=null)scope.closeSuperseded(supersededBy);else scope.close();try{mechanic.onUnload();}catch(Exception|LinkageError|AssertionError e){System.err.println("AICRAFT_DYNAMIC_UNLOAD "+e);}try{loader.close();}catch(java.io.IOException ignored){}}
@@ -78,6 +79,11 @@ public final class DynamicModules {
         catch(Exception error){System.err.println("AICRAFT_DYNAMIC_POLL_FAILED "+error);}
         for(var value:List.copyOf(active.values()))value.scope.tick();
         for(var value:List.copyOf(testing.values()))value.scope.tick();
+        if(catalogSyncPending){
+            catalogSyncPending=false;
+            try{com.watermelon0117.aicraft.common.SpecialItemManager.ServerSide.syncCatalog();}
+            catch(RuntimeException|LinkageError|AssertionError error){System.err.println("AICRAFT_CATALOG_SYNC_FAILED "+error.getClass().getSimpleName());}
+        }
     }
     @SubscribeEvent public static void vanillaUse(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.RightClickItem event) {
         if(!(event.getLevel() instanceof net.minecraft.server.level.ServerLevel level))return;
@@ -99,7 +105,7 @@ public final class DynamicModules {
             if(now-rejectedMessages.getOrDefault(key,0L)>10000){if(rejectedMessages.size()>512)rejectedMessages.clear();rejectedMessages.put(key,now);System.err.println("AICRAFT_DYNAMIC_CLIENT_INPUT_REJECTED "+target+" "+e.getClass().getSimpleName());}
         }catch(LinkageError e){failFor(target,testing.get(target)==loaded,e);}
     }
-    public static void stop(){for(var v:List.copyOf(testing.values()))v.close(null);testing.clear();LocalModuleBridge.clear();rejectedMessages.clear();for(var value:List.copyOf(active.values()))value.close(null);active.clear();owner=null;root=null;}
+    public static void stop(){for(var v:List.copyOf(testing.values()))v.close(null);testing.clear();LocalModuleBridge.clear();rejectedMessages.clear();for(var value:List.copyOf(active.values()))value.close(null);active.clear();catalogSyncPending=false;owner=null;root=null;}
     private static String string(JsonObject json,String key){if(!json.has(key)||json.get(key).isJsonNull())throw new IllegalArgumentException("Missing "+key);return json.get(key).getAsString();}
     private static JsonObject read(Path path) throws java.io.IOException {if(Files.size(path)>262144)throw new IllegalArgumentException("Manifest too large");return JsonParser.parseString(Files.readString(path,StandardCharsets.UTF_8)).getAsJsonObject();}
     static String hash(byte[] data) throws Exception{return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(data));}
@@ -231,6 +237,7 @@ public final class DynamicModules {
             // The old generation frees only its own resources, marked superseded by this one,
             // so cleanup can spare resources the new generation now owns.
             if(previous!=null)previous.close(generation);
+            if(!test && target.startsWith("generated:"))catalogSyncPending=true;
             System.out.println("AICRAFT_DYNAMIC_LOADED target="+target+" version="+manifest.get("version"));
         }catch(Exception|LinkageError|AssertionError error){scope.close();if(mechanic!=null)try{mechanic.onUnload();}catch(Exception|LinkageError|AssertionError ignored){}try{loader.close();}catch(Exception ignored){}throw error;}
     }
@@ -245,7 +252,7 @@ public final class DynamicModules {
                         validateRequest(manifest);String target=string(manifest,"target_key");
                         if(testManifest(manifest)&&testing.containsKey(target)&&!string(testing.get(target).manifest,"test_run_id").equals(string(manifest,"test_run_id")))throw new IllegalArgumentException("Cannot unload another test run");
                         if(!testManifest(manifest)&&ReleaseSignatures.required())Files.deleteIfExists(fallback(target));
-                        Files.deleteIfExists(activeFolder(manifest).resolve(keyFile(target)));var old=binding(manifest).remove(target);if(old!=null)old.close(null);
+                        Files.deleteIfExists(activeFolder(manifest).resolve(keyFile(target)));var old=binding(manifest).remove(target);if(old!=null){old.close(null);if(!testManifest(manifest)&&target.startsWith("generated:"))catalogSyncPending=true;}
                         respond(job,manifest,"unloaded","");
                     }else if(action.equals("load")){load(manifest,false);respond(job,manifest,"loaded","");}
                     else throw new IllegalArgumentException("Unknown action");
@@ -288,6 +295,7 @@ public final class DynamicModules {
 
     public static void fail(String target,Throwable error) {
         Loaded failed=active.remove(target);if(failed==null)return;failed.close(null);
+        if(target.startsWith("generated:"))catalogSyncPending=true;
         System.err.println("AICRAFT_DYNAMIC_RUNTIME_FAILURE target="+target+" "+error);
         try{var disabled=failed.manifest.deepCopy();disabled.addProperty("disabled",true);write(root.resolve("active").resolve(keyFile(target)),disabled);}
         catch(Exception disableError){System.err.println("AICRAFT_DYNAMIC_DISABLE_FAILED "+disableError);}

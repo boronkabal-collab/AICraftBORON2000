@@ -1,0 +1,14 @@
+{
+  "criteria": {
+    "first_tick": {
+      "trigger": "minecraft:tick"
+    }
+  },
+  "rewards": {
+    "recipes": [
+      "aicraft:ai_crafting_table",
+      "aicraft:engineering_table",
+      "aicraft:deconstructor"
+    ]
+  }
+}

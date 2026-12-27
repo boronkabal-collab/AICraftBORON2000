@@ -29,6 +29,10 @@ public class CSyncSpecialItemsPacket implements CustomPacketPayload {
         this.payload=payload;
     }
 
+    public static CSyncSpecialItemsPacket forCatalog(Map<String,ItemStack> canonical) {
+        return new CSyncSpecialItemsPacket(com.watermelon0117.aicraft.common.CatalogDescriptions.snapshot(canonical));
+    }
+
     public void handle(IPayloadContext context) {
         ClientHandler.handle(payload);
     }

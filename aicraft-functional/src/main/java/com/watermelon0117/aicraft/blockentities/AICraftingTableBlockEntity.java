@@ -29,6 +29,7 @@ import org.jetbrains.annotations.Nullable;
 
 public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvider {
     public static final int RESULT_READY_PROGRESS = 580;
+    private static final String RESULT_OWNER = "ResultOwner";
     private int progress=0;
     private boolean consumingResult;
     private boolean vanillaResult,paidVanillaResult;
@@ -80,7 +81,8 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
         } else {
             this.authorizedResult = loadedResult.copy();
             this.readyRecipe = loadedRecipe;
-
+            // Legacy saves never recorded an owner. Opening the menu must not claim their result.
+            this.resultOwner = tag.hasUUID(RESULT_OWNER) ? tag.getUUID(RESULT_OWNER) : null;
         }
     }
     @Override
@@ -90,12 +92,17 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
         tag.put("Inventory", this.inventory.serializeNBT(registries));
         tag.putInt("Progress", this.progress);
         tag.putBoolean("VanillaResult",vanillaResult);tag.putBoolean("PaidVanillaResult",paidVanillaResult);
+        if (resultOwner != null && progress == RESULT_READY_PROGRESS && !inventory.getStackInSlot(0).isEmpty()) {
+            tag.putUUID(RESULT_OWNER, resultOwner);
+        }
         nbt.put(AICraftingTable.MODID, tag);
     }
     @Override
     public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         var tag= new CompoundTag();
         saveAdditional(tag, registries);
+        // Ownership is enforced on the server. Keep it out of chunk and block update packets.
+        tag.getCompound(AICraftingTable.MODID).remove(RESULT_OWNER);
         return tag;
     }
     @Nullable
@@ -203,9 +210,9 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
     }
 
     private int startGeneration() {
-        resultOwner=recipePlayer==null?null:recipePlayer.getUUID();
         taskID++;
         clearResultAuthorization();
+        resultOwner=recipePlayer==null?null:recipePlayer.getUUID();
         inventory.setStackInSlot(0, ItemStack.EMPTY);
         progress = 10;
         setChanged();
@@ -302,6 +309,7 @@ public class AICraftingTableBlockEntity extends BlockEntity implements MenuProvi
     }
 
     private void clearResultAuthorization() {
+        resultOwner = null;
         readyRecipe = null;vanillaResult=false;paidVanillaResult=false;
         authorizedResult = ItemStack.EMPTY;
     }

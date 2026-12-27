@@ -23,6 +23,7 @@
   "max_attempts": 5,
   "parallel_players": 2,
   "parallel_per_player": 1,
+    "memory_admission": {"enabled": true, "min_available_mib": 1536, "min_service_free_mib": 768, "extra_per_active_mib": 64, "max_pressure_avg10": 5, "start_interval_seconds": 15, "recovery_seconds": 10},
   "poll_seconds": 2,
   "publication_acceptance_mode": "hybrid",
   "owner_client_visual": true,

@@ -14,6 +14,9 @@ import net.neoforged.neoforge.client.event.ClientTickEvent;
 /** Hold Tab for public item activity; mouse is available for icon tooltips. */
 @EventBusSubscriber(modid="aicraft",value=Dist.CLIENT)
 public final class EngineeringPlayerList extends Screen {
+ private static final int MARGIN=10, HEADER=26, ROW=25, FOOTER=20;
+ private int firstRow;
+ private double wheelRemainder;
  public static JsonArray ownJobs=new JsonArray();public static int jobPage,jobTotal;
  private static JsonArray entries=new JsonArray();private static Object connection;
  private record Hit(int x,int y,String id){}
@@ -23,33 +26,76 @@ public final class EngineeringPlayerList extends Screen {
  private static boolean canInspect;
  private static boolean inspector(){return canInspect;}
  private EngineeringPlayerList(){super(Component.literal("Игроки · Инженерный стол"));}
- public static void receive(JsonObject data){canInspect=data.has("can_inspect")&&data.get("can_inspect").getAsBoolean();entries=data.getAsJsonArray("entries");ownJobs=data.has("own_jobs")?data.getAsJsonArray("own_jobs"):new JsonArray();jobPage=data.has("job_page")?data.get("job_page").getAsInt():0;jobTotal=data.has("job_total")?data.get("job_total").getAsInt():0;}
+ public static void receive(JsonObject data){
+  canInspect=data.has("can_inspect")&&data.get("can_inspect").getAsBoolean();
+  entries=data.getAsJsonArray("entries");
+  boolean history=data.has("journal_jobs")&&data.get("journal_jobs").isJsonArray();
+  String jobs=history?"journal_jobs":"own_jobs",page=history?"journal_page":"job_page",total=history?"journal_total":"job_total";
+  ownJobs=data.has(jobs)?data.getAsJsonArray(jobs):new JsonArray();
+  jobPage=data.has(page)?Math.max(0,data.get(page).getAsInt()):0;
+  jobTotal=data.has(total)?Math.max(0,data.get(total).getAsInt()):0;
+ }
  @SubscribeEvent public static void tick(ClientTickEvent.Post event){
-  var mc=Minecraft.getInstance();if(connection!=mc.getConnection()){connection=mc.getConnection();canInspect=false;entries=new JsonArray();ownJobs=new JsonArray();jobPage=0;jobTotal=0;}
+  var mc=Minecraft.getInstance();if(connection!=mc.getConnection()){connection=mc.getConnection();canInspect=false;requestedId=null;requestedConnection=null;entries=new JsonArray();ownJobs=new JsonArray();jobPage=0;jobTotal=0;}
   if(mc.level!=null&&mc.screen==null&&mc.options.keyPlayerList.isDown())mc.setScreen(new EngineeringPlayerList());
  }
  @Override public boolean isPauseScreen(){return false;}
  @Override public boolean keyReleased(int key,int scan,int mods){if(minecraft.options.keyPlayerList.matches(key,scan)){onClose();return true;}return super.keyReleased(key,scan,mods);}
+ private int visibleRows(){return Math.max(1,(height-2*MARGIN-HEADER-FOOTER)/ROW);}
+ private void clampScroll(int total){
+  int last=Math.max(0,total-visibleRows());
+  firstRow=Math.clamp(firstRow,0,last);
+  if((firstRow==0&&wheelRemainder>0)||(firstRow==last&&wheelRemainder<0))wheelRemainder=0;
+ }
+ @Override public boolean mouseScrolled(double x,double y,double horizontal,double vertical){
+  // This screen owns wheel input until Tab is released. Consume it even at the ends.
+  if(minecraft.getConnection()==null||!Double.isFinite(vertical)||vertical==0)return true;
+  int total=minecraft.getConnection().getOnlinePlayers().size();
+  if(wheelRemainder*vertical<0)wheelRemainder=0;
+  wheelRemainder+=Math.clamp(vertical,-(double)total,(double)total);
+  int steps=(int)wheelRemainder;
+  wheelRemainder-=steps;
+  firstRow-=steps;
+  clampScroll(total);
+  if(steps!=0)hits.clear();
+  return true;
+ }
  @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
   if(minecraft.getConnection()==null){onClose();return;}
   hits.clear();
-  int x=(width-300)/2,y=18;
-  g.fill(x-8,y-7,x+308,Math.min(height-5,y+38+minecraft.getConnection().getOnlinePlayers().size()*25),0xd0202028);
-  g.drawString(font,title,x,y,0xffffff);y+=20;
+  var players=minecraft.getConnection().getOnlinePlayers().stream()
+    .sorted(java.util.Comparator.comparing(p->p.getProfile().getName(),String.CASE_INSENSITIVE_ORDER)).toList();
+  int total=players.size(),rows=Math.min(total,visibleRows());
+  clampScroll(total);
+  int panelWidth=Math.min(316,width-8),x=(width-panelWidth)/2+8,right=x+panelWidth-16;
+  int top=MARGIN+HEADER,bottom=top+rows*ROW,itemsX=right-118;
+  g.fill(x-8,MARGIN,right+8,bottom+FOOTER,0xd0202028);
+  String range=rows<total?(firstRow+1)+"–"+(firstRow+rows)+" / "+total:Integer.toString(total);
+  int rangeX=right-font.width(range);
+  g.drawString(font,font.plainSubstrByWidth(title.getString(),Math.max(0,rangeX-x-8)),x,MARGIN+8,0xffffff);
+  g.drawString(font,range,rangeX,MARGIN+8,0xb6c4d6);
+  if(rows<total){
+   int track=bottom-top,thumb=Math.max(9,track*rows/total);
+   int start=top+(track-thumb)*firstRow/(total-rows);
+   g.fill(right,top,right+3,bottom,0xff424857);
+   g.fill(right,start,right+3,start+thumb,0xffb6c4d6);
+  }
   ItemStack hovered=ItemStack.EMPTY;String tooltip="";
-  for(var player:minecraft.getConnection().getOnlinePlayers()){
-   if(y>height-35)break;
-   g.drawString(font,player.getProfile().getName(),x,y+4,0xffffff);
+  for(int row=0;row<rows;row++){
+   var player=players.get(firstRow+row);
+   int y=top+row*ROW;
+   g.drawString(font,font.plainSubstrByWidth(player.getProfile().getName(),Math.max(0,itemsX-x-4)),x,y+4,0xffffff);
    int n=0;
    for(var raw:entries){var e=raw.getAsJsonObject();if(!e.get("owner").getAsString().equals(player.getProfile().getId().toString()))continue;
     try{ItemStack stack=ItemStack.parse(minecraft.level.registryAccess(),TagParser.parseTag(e.get("stack").getAsString())).orElse(ItemStack.EMPTY);
-     int ix=x+180+n*55;if(inspector()&&e.has("request_id"))hits.add(new Hit(ix,y,e.get("request_id").getAsString()));g.renderItem(stack,ix,y);g.drawString(font,e.get("progress").getAsInt()+"%",ix+18,y+5,0xaaffaa);
+     int ix=itemsX+n*55;if(inspector()&&e.has("request_id"))hits.add(new Hit(ix,y,e.get("request_id").getAsString()));g.renderItem(stack,ix,y);g.drawString(font,e.get("progress").getAsInt()+"%",ix+18,y+5,0xaaffaa);
      if(mouseX>=ix&&mouseX<ix+50&&mouseY>=y&&mouseY<y+19){hovered=stack;tooltip=e.get("name").getAsString()+" · "+e.get("progress").getAsInt()+"% (этап)"+(inspector()?" · Нажми: текст заявки":"");}
      n++;if(n==2)break;
     }catch(Exception ignored){}
-   }y+=25;
+   }
   }
-  g.drawCenteredString(font,"Процент этапа, не точный прогресс модели · отпусти Tab, чтобы закрыть",width/2,Math.min(height-14,y+7),0xbbbbbb);
+  String hint=(rows<total?"Листай колёсиком · ":"")+"Прогресс этапа · Отпусти "+minecraft.options.keyPlayerList.getTranslatedKeyMessage().getString();
+  g.drawCenteredString(font,font.plainSubstrByWidth(hint,Math.max(0,right-x)),width/2,bottom+4,0xbbbbbb);
   if(!tooltip.isEmpty())g.renderTooltip(font,Component.literal(tooltip),mouseX,mouseY);
  }
  @Override public boolean mouseClicked(double x,double y,int button){

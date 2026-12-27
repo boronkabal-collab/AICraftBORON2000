@@ -83,6 +83,11 @@ class Worker:
         self.futures={}
         self.executor=None
         self.queue_cursor=""
+        self.memory_gate = None
+        admission = config.get("memory_admission", {})
+        if admission.get("enabled"):
+            from engineering_memory_gate import MemoryGate
+            self.memory_gate = MemoryGate(admission, self.log)
 
     def parallel_limit(self):
         return max(1, min(MAX_PARALLEL_REQUESTS, int(self.config.get("parallel_players", 1))))
@@ -107,9 +112,17 @@ class Worker:
                 'schema_version':1, 'pid':os.getpid(), 'heartbeat_at':utc(),
                 'worker_status':self.state.get('worker_status','stopped'),
                 'phases':phases, 'details':details})
+            try:
+                from engineering_ui_history import publish
+                publish(self.engineering,self.home,self.workspace,records,details)
+            except Exception as error:
+                self.log('ui_history_error',error=type(error).__name__)
 
     def log(self, kind, **fields):
-        entry = {k:v for k,v in fields.items() if k in ('request_id','error','phase')}
+        allowed_fields = {'request_id','error','phase'}
+        if kind == 'memory_admission':
+            allowed_fields.update({'reason','active','available_mib','service_free_mib','pressure_avg10'})
+        entry = {k:v for k,v in fields.items() if k in allowed_fields}
         print(json.dumps({'at':utc(), 'event':kind, **entry}),flush=True)
 
     def validate(self, path, request):
@@ -281,9 +294,12 @@ class Worker:
                         if read_json(manifest).get('target_key')==target:queued=True;break
                     except (OSError,ValueError):continue
                 if queued:continue
+                if self.memory_gate is not None and not self.memory_gate.allow(len(active)):
+                    return  # Keep the request pending. No claim or paid work until memory recovers.
                 ident=self.claim(path)
                 if not ident:continue
                 self.queue_cursor=owner
+                if self.memory_gate is not None:self.memory_gate.started()
                 self.dispatch(ident)
                 active.append((ident,self.state['requests'][ident]));owners[owner]=owners.get(owner,0)+1;targets.add(target)
                 break
