@@ -43,9 +43,26 @@ Use scoped game actions. No arbitrary NBT commands or op access. Never put secre
   Each criterion needs checks with unique short IDs and actual expected primitive values (not escaped JSON).
   Example: {"id":"damage","operator":"gte","expected":4}. Use eq for booleans. No web references.
 - Inputs are 1 to 12 steps. Each has tick 1..1000, keys array and hold_ticks 1..100. Use and attack are
-  single-tick edges. Only sneak may be held. For a basic right click use [{"tick":10,"keys":["use"],"hold_ticks":1}].
+  single-tick edges. Sneak and mine may be held. For a basic right click use [{"tick":10,"keys":["use"],"hold_ticks":1}].
   For melee, create a living target with FixtureSupport.spawnLiving and the run's target tag within reach.
   The virtual actor does not appear in PlayerList. Always use FixtureSupport.liveActor(scope) during tests.
+- For ordinary block mining ONLY use standalone {"tick":10,"keys":["mine"],"hold_ticks":24} steps.
+  One step mines ONE visible block straight ahead within reach, through survival server break handling.
+  Leave a gap after release. For stone-tier stone, dirt and oak log use ticks 10,40,70 with 24 ticks each.
+  In ProbeFixture setup provide a solid floor, center actor on it in survival, face south yaw=0 pitch=0,
+  place targets one behind another at eye height (feet.above().south(1..3)), air elsewhere. Wait e.g.
+  95 settle ticks after first accepted break. No haste/flying, no spawned attack targets or manual breaks.
+  Restore the test area on close. Measure real broken blocks, actual drops (nearby ItemEntity plus inventory
+  delta to allow pickup), tool eligibility, effective speed, max durability and wear after all inputs.
+  The server requires one completed break per mine input AND an accepted production mine event.
+- For a generated mining tool, configure the owned single stack in server tick using DataComponents:
+  MAX_STACK_SIZE=1, MAX_DAMAGE=desired uses, DAMAGE=0 only if absent, TOOL=vanilla Tool rules.
+  MainItem honors TOOL for speed and drops. For combined stone tools use Tool.Rule.deniesDrops(
+  BlockTags.INCORRECT_FOR_STONE_TOOL) before Tool.Rule.minesAndDrops for each relevant block tag
+  (MINEABLE_WITH_PICKAXE, MINEABLE_WITH_SHOVEL, MINEABLE_WITH_AXE; speed 4.0F). Default speed 1.0F.
+  MainItem.mineBlock invokes the module's "mine" event BEFORE charging one durability automatically.
+  Accept this real event via probe.acted(context) and return true. Never add a second wear charge,
+  never reset existing wear, synthesize NativeContext, or change attack/use to break blocks.
 - In Main.onLoad construct a QuickGameplayProbe(scope,request,version). Call probe.acted(context) only inside
   the real production handler after accepting the event. Return true when an action is performed.
   Install ProbeFixture ONLY if probe.active(). Have it call QuickFixture.run(scope,probe,setup,settleTicks,

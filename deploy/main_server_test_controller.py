@@ -34,7 +34,7 @@ def quick_inputs(recipe):
         if (not isinstance(step,dict) or type(step.get('tick')) is not int or not 1<=step['tick']<=1000
             or type(step.get('hold_ticks')) is not int or not 1<=step['hold_ticks']<=100
             or not isinstance(step.get('keys'),list) or not step['keys']
-            or any(k not in ('use','attack','jump','sneak','forward') for k in step['keys'])):
+            or any(k not in ('use','attack','jump','sneak','forward','mine') for k in step['keys'])):
             raise ValueError('Invalid bounded quick input step')
     return recipe
 

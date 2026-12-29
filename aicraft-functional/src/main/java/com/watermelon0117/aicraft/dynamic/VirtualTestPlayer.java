@@ -1,13 +1,24 @@
 package com.watermelon0117.aicraft.dynamic;
 
 import com.mojang.authlib.GameProfile;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
+import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket.Action;
 import net.minecraft.server.level.*;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
 import net.neoforged.neoforge.common.util.FakePlayer;
 import net.neoforged.neoforge.common.CommonHooks;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.LeftClickBlock;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** Real server gameplay state with a non-networked connection. Never an online user. */
 public final class VirtualTestPlayer extends ServerPlayer {
@@ -38,12 +49,17 @@ public final class VirtualTestPlayer extends ServerPlayer {
         close(id);if(actors.size()>=8)throw new IllegalStateException("Virtual actor capacity exceeded");var actor=new VirtualTestPlayer(level,id);actor.moveTo(x,y,z,0,0);
         level.addNewPlayer(actor);actors.put(id,actor);return actor;
     }
-    public static void close(java.util.UUID id){var actor=actors.remove(id);if(actor!=null)actor.discard();}
+    public static void close(java.util.UUID id){
+        var actor=actors.remove(id);
+        if(actor!=null)try{actor.cancelMining();}finally{actor.discard();}
+    }
     public static void close(){for(var id:java.util.List.copyOf(actors.keySet()))close(id);}
     private int lastTick=-1;
     public int age;
     @Override public void tick(){
-        int now=server.getTickCount();if(lastTick==now)return;lastTick=now;age++;super.tick();
+        int now=server.getTickCount();if(lastTick==now)return;lastTick=now;age++;
+        if(mining!=null)updateMiningGround();
+        super.tick();
     }
     @Override public void teleportTo(double x,double y,double z){moveTo(x,y,z);}
     @Override public void teleportRelative(double x,double y,double z){moveTo(getX()+x,getY()+y,getZ()+z);}
@@ -100,6 +116,131 @@ public final class VirtualTestPlayer extends ServerPlayer {
                  net.minecraft.network.protocol.game.ServerboundPlayerCommandPacket.Action.RELEASE_SHIFT_KEY));
         if(isShiftKeyDown()!=down)throw new IllegalStateException("Virtual sneak packet was not applied");
     }
+    private static final class MiningHold {
+        final ServerLevel level;
+        final BlockPos pos;
+        final Direction face;
+        final BlockState state;
+        final int firstTick;
+        final int duration;
+        ItemStack tool;
+        float progress;
+
+        MiningHold(ServerLevel level, BlockHitResult hit, BlockState state, int firstTick, int duration) {
+            this.level=level;this.pos=hit.getBlockPos().immutable();this.face=hit.getDirection();
+            this.state=state;this.firstTick=firstTick;this.duration=duration;
+        }
+    }
+
+    private MiningHold mining;
+    private Action miningPacket;
+    private LeftClickBlock miningClick;
+    private BlockEvent.BreakEvent miningBreak;
+    private int miningSequence;
+
+    private void updateMiningGround() {
+        // Unlike a real client this actor sends no movement packets. Check actual collision support
+        // at its feet using the same slice Entity.checkSupportingBlock uses, not a forced ground flag.
+        var box=getBoundingBox();
+        var feet=new AABB(box.minX,box.minY-1.0E-6,box.minZ,box.maxX,box.minY,box.maxZ);
+        setOnGround(!getAbilities().flying && !isPassenger() && serverLevel().findSupportingBlock(this,feet).isPresent());
+    }
+
+    private BlockHitResult miningHit() {
+        double reach=blockInteractionRange();
+        if(!isAlive() || gameMode.getGameModeForPlayer()!=GameType.SURVIVAL || !Double.isFinite(reach) || reach<=0 || reach>64
+                || !(pick(reach,1.0F,false) instanceof BlockHitResult hit) || hit.getType()!=HitResult.Type.BLOCK)
+            throw new IllegalStateException("No reachable block under virtual player's crosshair");
+        var level=serverLevel();var pos=hit.getBlockPos();
+        if(!level.hasChunkAt(pos) || level.isOutsideBuildHeight(pos) || !canInteractWithBlock(pos,0)
+                || !level.getWorldBorder().isWithinBounds(pos) || !level.mayInteract(this,pos)
+                || blockActionRestricted(level,pos,gameMode.getGameModeForPlayer()) || level.getBlockState(pos).isAir())
+            throw new IllegalStateException("Virtual mining target is unavailable or protected");
+        return hit;
+    }
+
+    // Remember the actual event object so its final cancellation state is visible after dispatch.
+    void observeMiningClick(LeftClickBlock event) {
+        if(mining!=null && miningPacket!=null && event.getAction()==LeftClickBlock.Action.convert(miningPacket)
+                && event.getLevel()==mining.level && event.getPos().equals(mining.pos)) miningClick=event;
+    }
+
+    void observeMiningBreak(BlockEvent.BreakEvent event) {
+        if(mining!=null && (miningPacket==Action.START_DESTROY_BLOCK || miningPacket==Action.STOP_DESTROY_BLOCK)
+                && event.getLevel()==mining.level && event.getPos().equals(mining.pos)) miningBreak=event;
+    }
+
+    private void miningAction(Action action, MiningHold hold, Direction face) {
+        miningClick=null;miningBreak=null;miningPacket=action;
+        try {
+            inputHandler.handlePlayerAction(new ServerboundPlayerActionPacket(action,hold.pos,face,++miningSequence));
+        } finally { miningPacket=null; }
+    }
+
+    private boolean miningFinished(MiningHold hold) {
+        return miningBreak!=null && !miningBreak.isCanceled() && serverLevel()==hold.level
+                && hold.level.getBlockState(hold.pos).getBlock()!=hold.state.getBlock();
+    }
+
+    /** Start exactly one target. Returns true only for an observed vanilla instant break. */
+    boolean startMining(int now, int duration) {
+        if(mining!=null || duration<1 || duration>100)throw new IllegalArgumentException("Invalid or overlapping mining hold");
+        var hit=miningHit();var level=serverLevel();var state=level.getBlockState(hit.getBlockPos());
+        var hold=new MiningHold(level,hit,state,now,duration);
+        mining=hold;
+        updateMiningGround();
+        miningAction(Action.START_DESTROY_BLOCK,hold,hold.face);
+        if(miningClick==null || miningClick.isCanceled())throw miningFailure("Vanilla START was denied");
+        if(miningFinished(hold)){mining=null;return true;}
+        if(miningBreak!=null)throw miningFailure("Vanilla instant break was denied");
+        if(hold.duration==1)throw miningFailure("Mining hold ended before the target block broke");
+        // Observe the equipped stack after NeoForge's START callbacks have run.
+        hold.tool=getMainHandItem().copy();
+        return false;
+    }
+
+    /** Advance one held tick; STOP is never sent before vanilla progress has reached completion. */
+    boolean continueMining(int now) {
+        var hold=mining;
+        if(hold==null)return false;
+        int elapsed=now-hold.firstTick;
+        if(elapsed<=0)return false;
+        if(elapsed>=hold.duration)throw miningFailure("Mining hold ended before the target block broke");
+        if(serverLevel()!=hold.level || !ItemStack.isSameItemSameComponents(getMainHandItem(),hold.tool))
+            throw miningFailure("Virtual mining actor changed level or held item");
+        var hit=miningHit();
+        if(!hit.getBlockPos().equals(hold.pos) || hold.level.getBlockState(hold.pos)!=hold.state)
+            throw miningFailure("Virtual mining lost its original target");
+        updateMiningGround();
+        float speed=hold.state.getDestroyProgress(this,hold.level,hold.pos);
+        if(!Float.isFinite(speed) || speed<=0)throw miningFailure("Target cannot be mined with the current tool");
+        hold.progress+=speed; // Same accumulation as on the vanilla client after the initial press.
+        if(hold.progress>=1.0F && speed*(elapsed+1)>=1.0F){
+            // Vanilla may defer a premature STOP and keep digging after release; never request that path.
+            miningAction(Action.STOP_DESTROY_BLOCK,hold,hit.getDirection());
+            if(miningClick==null || miningClick.isCanceled() || !miningFinished(hold))
+                throw miningFailure("Vanilla STOP did not break the original target");
+            mining=null;
+            return true;
+        }
+        if(elapsed==hold.duration-1)throw miningFailure("Mining hold ended before the target block broke");
+        return false;
+    }
+
+    private IllegalStateException miningFailure(String reason) {
+        cancelMining();
+        return new IllegalStateException(reason);
+    }
+
+    void cancelMining() {
+        var hold=mining;
+        // ABORT is sent to the original target only, never to a coordinate in a different dimension.
+        try {
+            if(hold!=null && !isRemoved() && serverLevel()==hold.level)
+                miningAction(Action.ABORT_DESTROY_BLOCK,hold,hold.face);
+        } finally { mining=null;miningClick=null;miningBreak=null; }
+    }
+
     public void attackTarget(Entity target) {
         if(target==null || target.level()!=level() || distanceToSqr(target)>36)
             throw new IllegalArgumentException("Missing/out-of-range virtual attack target");
