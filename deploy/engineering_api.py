@@ -25,7 +25,7 @@ CHECK = obj({'id':TEXT, 'operator':{'type':'string','enum':['eq','gte','lte','co
 CRITERION = obj({'source_id':TEXT,'method':{'type':'string','enum':['server_gameplay','client_runtime']},
                  'observable':TEXT,'expected':TEXT,'test':TEXT,'checks':{'type':'array','items':CHECK}})
 STEP = obj({'tick':{'type':'integer'},'hold_ticks':{'type':'integer'},
-            'keys':{'type':'array','items':{'type':'string','enum':['use','sneak','attack']}}})
+            'keys':{'type':'array','items':{'type':'string','enum':['use','sneak','attack','mine']}}})
 PLAN = obj({'goal':TEXT,'controls':TEXT,'inputs':{'type':'array','items':STEP},
             'criteria':{'type':'array','items':CRITERION}})
 MODULE = obj({'decision':{'type':'string','enum':['generate','reject']}, 'summary':TEXT,

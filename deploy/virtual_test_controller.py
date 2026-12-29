@@ -5,11 +5,20 @@ def actor_uuid(request_id):
  return str(uuid.UUID(bytes=hashlib.md5(('AICraftVirtual:'+request_id).encode()).digest(),version=3))
 
 def validate_virtual_inputs(recipe):
- for step in recipe:
-  if any(k not in ('use','attack','sneak') for k in step['keys']):
-   raise ValueError('Unsupported virtual input; supported: sneak press/hold/release, attack edge, use edge')
-  if step['hold_ticks']!=1 and any(k!='sneak' for k in step['keys']):
-   raise ValueError('Hold applies only to sneak; schedule separate attack/use edges while sneak is held')
+ from main_server_test_controller import quick_inputs
+ for step in quick_inputs(recipe):
+  keys = step['keys']
+  if any(k not in ('use','attack','sneak','mine') for k in keys):
+   raise ValueError('Unsupported virtual input; use sneak, mine, attack or use')
+  if step['hold_ticks']!=1 and any(k not in ('sneak','mine') for k in keys):
+   raise ValueError('Only sneak and mine may be held')
+  if 'mine' in keys:
+   if keys != ['mine']:
+    raise ValueError('Use one standalone mine step per block')
+   end = step['tick'] + step['hold_ticks']
+   if sum(step['tick'] <= other['tick'] <= end and any(k!='sneak' for k in other['keys'])
+          for other in recipe) != 1:
+    raise ValueError('Mining overlaps another action or its release tick')
  return recipe
 
 def outcome_window(recipe,settings):
@@ -55,6 +64,18 @@ def wait_gameplay(outcome,wait_for,recipe,settings,phase,server_tick,events):
   rows=events()
   phase['executed_ticks']=[tick for stage,tick in rows if stage=='virtual_action_executed']
   phase['use_ticks']=[tick for stage,tick in rows if stage=='server_use_received']
+  phase['mine_ticks']=[tick for stage,tick in rows if stage=='virtual_mine_completed']
+
+def check_mining(recipe,phase,report,digest):
+ required=sum('mine' in step['keys'] for step in recipe)
+ if not required:return
+ ticks=phase.get('mine_ticks',[])
+ if len(ticks)!=required or any(type(t) is not int for t in ticks) or ticks!=sorted(set(ticks)):
+  raise ValueError(f'Expected {required} distinct completed virtual block breaks, got {len(ticks)}; check aim, speed and hold duration')
+ if not any(isinstance(row,dict) and row.get('event')=='mine' and row.get('handler_acted') is True
+            and row.get('level')=='SERVER_HANDLER' and row.get('jar_sha256')==digest
+            for row in report.get('action_results',[])):
+  raise ValueError('Missing accepted production mine event for the tested module')
 
 def check_candidate_health(engineering,manifest,pid,read):
  """Fail promptly; stale receipts from another run never describe this candidate."""

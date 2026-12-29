@@ -11,7 +11,7 @@ import subprocess
 import time
 import uuid
 
-from virtual_test_controller import actor_uuid, validate_virtual_inputs, wait_gameplay, check_candidate_health
+from virtual_test_controller import actor_uuid, validate_virtual_inputs, wait_gameplay, check_candidate_health, check_mining
 from main_server_test_controller import quick_inputs, accepted_production_action
 
 ROOT = Path('/var/lib/aicraft-nodes')
@@ -253,6 +253,7 @@ def run(node,data):
         gameplay=wait_gameplay(outcome,wait,recipe,data['_settings'],phase,lambda:heartbeat(node)[1],events)
         if gameplay.get('target_key')!=key or gameplay.get('status')!='passed' or not accepted_production_action(gameplay,ident,version,digest,proc):
             raise ValueError('Missing successful handler execution for this version: '+str(gameplay.get('error'))[:600])
+        check_mining(recipe,phase,gameplay,digest)
         put(job/report,gameplay)
         subject={**request,'test_actor_uuid':actor}
         effective=effective_report(subject,gameplay,job)

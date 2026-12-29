@@ -191,15 +191,19 @@ public class MainItem extends Item {
             ret = ret || state.is(BlockTags.MINEABLE_WITH_HOE);
         return ret;
     }
+    // TOOL is synchronized with the stack. Do not depend on the server's loaded-module map
+    // here: the client also needs the same mining speed, harvest tier and stack properties.
     @Override
     public boolean isCorrectToolForDrops(ItemStack stack, BlockState state) {
         if (WorkshopItems.kind(stack).equals("pickaxe")) return state.is(BlockTags.MINEABLE_WITH_PICKAXE) && !state.is(Tiers.WOOD.getIncorrectBlocksForDrops());
+        if (stack.has(DataComponents.TOOL)) return super.isCorrectToolForDrops(stack, state);
         CompoundTag tag = getAICraftData(stack);
         return isCorrectTool(stack, state) && !state.is(getTier(tag).getIncorrectBlocksForDrops());
     }
     @Override
     public float getDestroySpeed(ItemStack itemStack, BlockState state) {
         if (WorkshopItems.kind(itemStack).equals("pickaxe")) return state.is(BlockTags.MINEABLE_WITH_PICKAXE)?2F:1F;
+        if (itemStack.has(DataComponents.TOOL)) return super.getDestroySpeed(itemStack, state);
         CompoundTag tag = getAICraftData(itemStack);
         return isCorrectTool(itemStack, state) ? getTier(tag).getSpeed() : 1.0F;
     }
@@ -213,6 +217,8 @@ public class MainItem extends Item {
     public boolean mineBlock(ItemStack p_40998_, Level p_40999_, BlockState p_41000_, BlockPos p_41001_, LivingEntity p_41002_) {
         WorkshopItems.prepare(p_40998_);
         com.watermelon0117.aicraft.abilities.AbilityRuntime.trigger(p_40998_, "mine", p_41002_, null, p_41001_.getCenter());
+        // MainItem owns mining wear for both component and legacy tools. Unlike Item.mineBlock,
+        // this always charges one point, not TOOL.damagePerBlock. Modules must not charge again.
         if (!p_40999_.isClientSide && p_41000_.getDestroySpeed(p_40999_, p_41001_) != 0.0F) {
             p_40998_.hurtAndBreak(1, p_41002_, EquipmentSlot.MAINHAND);
         }
@@ -221,6 +227,7 @@ public class MainItem extends Item {
     @Override
     public boolean isDamageable(ItemStack stack) {
         if (WorkshopItems.tool(stack) || WorkshopItems.tinder(stack)) return !stack.has(DataComponents.UNBREAKABLE);
+        if (stack.has(DataComponents.TOOL)) return stack.isDamageableItem();
         if (com.watermelon0117.aicraft.nativecode.NativeRuntime.has(stack)) return stack.getOrDefault(DataComponents.MAX_DAMAGE,0)>0 && !stack.has(DataComponents.UNBREAKABLE);
         CompoundTag tag = getAICraftData(stack);
         return !tag.getBoolean("invincible") && (isToolMelee(stack) || tag.getInt("functionalDurability") > 0);
@@ -236,14 +243,14 @@ public class MainItem extends Item {
     @Override
     public int getMaxStackSize(ItemStack stack) {
         if (WorkshopItems.tool(stack) || WorkshopItems.tinder(stack)) return 1;
-        if (com.watermelon0117.aicraft.nativecode.NativeRuntime.has(stack)) return stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64);
+        if (stack.has(DataComponents.TOOL) || com.watermelon0117.aicraft.nativecode.NativeRuntime.has(stack)) return stack.getOrDefault(DataComponents.MAX_STACK_SIZE,64);
         return isToolMelee(stack) || getAICraftData(stack).getInt("functionalDurability") > 0 ? 1 : 64;
     }
     @Override
     public int getMaxDamage(ItemStack stack) {
         if (WorkshopItems.tinder(stack)) return 64;
         if (WorkshopItems.tool(stack)) return 96;
-        if (com.watermelon0117.aicraft.nativecode.NativeRuntime.has(stack)) return stack.getOrDefault(DataComponents.MAX_DAMAGE,0);
+        if (stack.has(DataComponents.TOOL) || com.watermelon0117.aicraft.nativecode.NativeRuntime.has(stack)) return stack.getOrDefault(DataComponents.MAX_DAMAGE,0);
         CompoundTag tag = getAICraftData(stack);
         return tag.getInt("functionalDurability") > 0 ? tag.getInt("functionalDurability") : getTier(tag).getUses();
     }

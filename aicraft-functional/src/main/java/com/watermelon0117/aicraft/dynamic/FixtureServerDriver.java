@@ -10,12 +10,14 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.event.level.BlockEvent;
 
 /** Request-scoped internal actors, enabled explicitly by the server test flag. */
 @EventBusSubscriber(modid="aicraft")
 public final class FixtureServerDriver {
     private static final boolean ENABLED=Boolean.getBoolean("aicraft.test.fixture")||Boolean.getBoolean("aicraft.test.main_server");
     private JsonObject plan;
+    private String failedRun;
     private final Set<UUID> equipped=new HashSet<>();
     private static int ticks;
     public static final UUID BOT=UUID.nameUUIDFromBytes("OfflinePlayer:AICraftTestBot".getBytes(java.nio.charset.StandardCharsets.UTF_8));
@@ -57,8 +59,9 @@ public final class FixtureServerDriver {
             if(System.currentTimeMillis()-Files.getLastModifiedTime(file).toMillis()>120000){close();return;}
             var next=JsonParser.parseString(Files.readString(file)).getAsJsonObject();
             if(next.has("idle")&&next.get("idle").getAsBoolean()){close();return;}
+            if(next.get("run_id").getAsString().equals(failedRun))return;
             if(plan==null||!plan.get("run_id").equals(next.get("run_id"))) {
-                close();plan=next;actionStart=-1;executed.clear();
+                close();plan=next;actionStart=-1;miningUntil=-1;executed.clear();
                 if(MAIN&&(!plan.has("main_server")||!plan.get("main_server").getAsBoolean()||!validIdentity(plan,file)))
                     throw new IllegalArgumentException("Main-server fixture must use the dedicated bot");
                 var level=event.getServer().overworld();
@@ -79,6 +82,7 @@ public final class FixtureServerDriver {
             if(virtual && player==null)player=VirtualTestPlayer.create(event.getServer().overworld(),UUID.fromString(plan.get("player_uuid").getAsString()),plan.get("spawn_x").getAsDouble()+.5,plan.get("spawn_y").getAsDouble(),plan.get("spawn_z").getAsDouble()+.5);
             if(virtual && player instanceof VirtualTestPlayer vp && equipped.contains(player.getUUID())){
                 if(plan.has("allow_action")&&plan.get("allow_action").getAsBoolean())virtualInputs(vp,event.getServer().getTickCount());
+                else vp.cancelMining();
                 return;
             }
             if(player instanceof VirtualTestPlayer vp && vp.age<65)return;
@@ -93,9 +97,14 @@ public final class FixtureServerDriver {
             if(plan.has("equip_head")&&plan.get("equip_head").getAsBoolean())player.setItemSlot(EquipmentSlot.HEAD,stack.copy());
             player.getInventory().setChanged();player.containerMenu.broadcastChanges();
             record("equipped",event.getServer().getTickCount());
-        }catch(Exception error){close();System.err.println("FIXTURE_DRIVER_ERROR "+error);error.printStackTrace();}
+        }catch(Exception error){
+            // Do not repeatedly recreate an actor and replay a failed mining recipe.
+            if(miningUntil>=0 && plan!=null && plan.has("run_id"))failedRun=plan.get("run_id").getAsString();
+            close();System.err.println("FIXTURE_DRIVER_ERROR "+error);error.printStackTrace();
+        }
     }
     private int actionStart=-1;
+    private int miningUntil=-1;
     private final Set<Integer> executed=new HashSet<>();
     private void virtualInputs(VirtualTestPlayer player,int now)throws Exception {
         if(actionStart<0)actionStart=now;
@@ -108,12 +117,21 @@ public final class FixtureServerDriver {
                 for(var key:step.getAsJsonArray("keys"))if(key.getAsString().equals("sneak"))sneak=true;
         }
         if(player.isShiftKeyDown()!=sneak){player.inputSneak(sneak);record(sneak?"virtual_sneak_pressed":"virtual_sneak_released",now);}
+        if(player.continueMining(now))record("virtual_mine_completed",now);
         for(int i=0;i<steps.size();i++){
             var step=steps.get(i).getAsJsonObject();int tick=step.get("tick").getAsInt();
             if(now-actionStart<tick||!executed.add(i))continue;
             for(var key:step.getAsJsonArray("keys"))switch(key.getAsString()){
                 case "sneak" -> {} // All modifier edges are applied before action edges.
                 case "use" -> player.useHeldItem();
+                case "mine" -> {
+                    var hold=step.get("hold_ticks");
+                    if(!hold.isJsonPrimitive() || !hold.getAsJsonPrimitive().isNumber())throw new IllegalArgumentException("Expected numeric mining hold");
+                    int duration=hold.getAsBigDecimal().intValueExact();
+                    if(now<miningUntil || duration<1 || duration>100)throw new IllegalArgumentException("Invalid or overlapping mining hold");
+                    miningUntil=now+duration;
+                    if(player.startMining(now,duration))record("virtual_mine_completed",now);
+                }
                 case "attack" -> {
                     var targets=player.serverLevel().getEntities(player,player.getBoundingBox().inflate(6),e->e.getPersistentData().getBoolean("aicraft_fixture_target") && plan.get("run_id").getAsString().equals(e.getPersistentData().getString("aicraft_fixture_run")) && e.isAlive());
                     targets.sort(java.util.Comparator.comparingDouble(player::distanceToSqr));
@@ -137,6 +155,14 @@ public final class FixtureServerDriver {
         if(!ENABLED||event.getLevel().isClientSide)return;
         for(var session:sessions.values())if(session.plan!=null&&event.getEntity().getStringUUID().equals(session.plan.get("player_uuid").getAsString()))
             try{session.record("server_use_received",event.getLevel().getServer().getTickCount());}catch(Exception error){System.err.println("FIXTURE_RECORD_FAILED "+error);}
+    }
+    @SubscribeEvent(receiveCanceled=true)
+    public static void miningClick(PlayerInteractEvent.LeftClickBlock event) {
+        if(ENABLED && event.getEntity() instanceof VirtualTestPlayer player)player.observeMiningClick(event);
+    }
+    @SubscribeEvent(receiveCanceled=true)
+    public static void miningBreak(BlockEvent.BreakEvent event) {
+        if(ENABLED && event.getPlayer() instanceof VirtualTestPlayer player)player.observeMiningBreak(event);
     }
     private void record(String stage,long tick)throws Exception {
         var row=new JsonObject();row.addProperty("stage",stage);row.addProperty("tick",tick);row.add("run_id",plan.get("run_id"));
